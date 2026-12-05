@@ -78,7 +78,7 @@ class GestoreLavori:
     def conta(self, cartella: Path, rifai: bool = False, aggiorna: bool = False) -> dict:
         from .descrizione import Opzioni, da_fare, etichetta
         a = self.cfg["archivio"]
-        versione = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua)
+        versione = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua, Opzioni.da_config(self.cfg).profilo)
         totale, lista, doppi = da_fare(cartella, a["estensioni"], a["salta_cartelle"],
                                        self.cfg["schede"]["cartella_txt"], rifai,
                                        aggiorna_a=versione if aggiorna else None)
@@ -107,7 +107,9 @@ class GestoreLavori:
                 lotti = ([(c, False)] if sciolte else []) + [(x, True) for x in sotto]
         # Motore e opzioni prima di segnare il lavoro come attivo: se qui c'è un errore
         # (es. motore "remoto" non ancora disponibile) non resta un lavoro "in corso" fantasma.
-        motore = MotoreOllama(self.cfg["modello"]["ollama_url"], modello) if modello else crea_motore(self.cfg)
+        # il modello scelto nella pagina vale solo per Ollama (con "openai" e "remoto" decide config.yaml)
+        usa_ollama = modello and self.cfg["modello"].get("motore", "ollama") == "ollama"
+        motore = MotoreOllama(self.cfg["modello"]["ollama_url"], modello) if usa_ollama else crea_motore(self.cfg)
         opzioni = Opzioni.da_config(self.cfg)
         try:
             c.resolve().relative_to(self.cfg.radice_archivio.resolve())

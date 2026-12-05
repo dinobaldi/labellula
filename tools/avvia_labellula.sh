@@ -1,31 +1,81 @@
 #!/usr/bin/env sh
 # Avvia la ricerca di Labellula su macOS e Linux e apre il browser.
-# Se il server risponde già sulla porta 8765 apre solo il browser; altrimenti lo avvia in background
-# (log in dati/server.log). Per fermarlo:  kill $(cat dati/server.pid)
+# Cerca una porta tra 8765 e 8775: se c'è già Labellula di QUESTA cartella apre solo il browser; se è una sua
+# versione precedente la chiude e la riavvia; un altro programma, o Labellula di un'altra cartella (due
+# installazioni affiancate), non viene mai toccato: si usa la porta successiva.
+# Se l'ambiente Python manca lo crea, e aggiorna le librerie quando requirements.txt cambia.
+# Log in dati/server.log. Per fermarlo: pulsante «Chiudi Labellula» nella pagina, oppure kill $(cat dati/server.pid)
 cd "$(dirname "$0")/.." || exit 1
-PORTA=8765
 CONFIG=config.yaml
 # se config.yaml manca, il server lo crea copiando config.example.yaml
-if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=$(command -v python3 || command -v python); fi   # .venv creato da tools/installa.sh
+mkdir -p dati
 
-risponde() { "$PY" -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:$PORTA/api/info', timeout=2)" 2>/dev/null; }
+# Un avvio alla volta (doppio clic ripetuto, avvio automatico): blocco con una cartella, che è atomica ovunque.
+# Un blocco più vecchio di 5 minuti è di un avvio interrotto: si toglie. (Idea di vRoby, che usava flock.)
+if ! mkdir dati/avvio.lock 2>/dev/null; then
+  if [ -n "$(find dati/avvio.lock -maxdepth 0 -mmin +5 2>/dev/null)" ]; then rmdir dati/avvio.lock; mkdir dati/avvio.lock
+  else echo "Labellula si sta già avviando: un attimo."; exit 0; fi
+fi
+trap 'rmdir dati/avvio.lock 2>/dev/null' EXIT INT TERM
 
-# Se il server aperto è di una versione precedente (programma aggiornato nel frattempo), lo chiudo e lo riapro
-vecchio() { "$PY" -c "import json,sys,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:$PORTA/api/info', timeout=2)); import os; c=d.get('codice'); altra=bool(c) and os.path.realpath(c)!=os.path.realpath('.'); sys.exit(0 if d.get('riavvio_necessario') or not d.get('firma') or altra else 1)" 2>/dev/null; }
-if risponde && vecchio; then
-  echo "Chiudo la versione precedente di Labellula ancora aperta…"
-  [ -f dati/server.pid ] && kill "$(cat dati/server.pid)" 2>/dev/null
-  if command -v lsof >/dev/null 2>&1; then lsof -ti "tcp:$PORTA" -sTCP:LISTEN | xargs kill 2>/dev/null; fi
-  sleep 1
+# Ambiente Python: se manca lo crea; se requirements.txt è cambiato (per esempio dopo un git pull) aggiorna le
+# librerie. Così si parte anche senza aver lanciato l'installatore. (Idea di vRoby.)
+if [ ! -x .venv/bin/python ]; then
+  echo "Preparo l'ambiente Python (solo la prima volta, qualche minuto)…"
+  "$(command -v python3 || command -v python)" -m venv .venv || { echo "Serve Python 3.10 o più recente: vedi la guida."; exit 1; }
+fi
+PY=.venv/bin/python
+if [ ! -f .venv/.requisiti-installati ] || [ requirements.txt -nt .venv/.requisiti-installati ]; then
+  echo "Installo o aggiorno le librerie di Labellula…"
+  "$PY" -m pip install --disable-pip-version-check -q -r requirements.txt || { echo "Installazione delle librerie non riuscita."; exit 1; }
+  "$PY" -m pip install --disable-pip-version-check -q pillow-heif 2>/dev/null || true   # foto HEIC, facoltativo
+  touch .venv/.requisiti-installati
 fi
 
-if ! risponde; then
-  mkdir -p dati
-  nohup "$PY" -m labellula server --config "$CONFIG" --non-aprire > dati/server.log 2>&1 &
+# Stato della porta: libera | nostra | vecchia (nostra, ma da riavviare) | altro
+stato() { "$PY" - "$1" <<'EOF' 2>/dev/null
+import json, os, socket, sys, urllib.request
+porta = int(sys.argv[1])
+try:
+    d = json.load(urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/info", timeout=2))
+except Exception:
+    s = socket.socket(); s.settimeout(1)
+    libera = s.connect_ex(("127.0.0.1", porta)) != 0
+    s.close()
+    print("libera" if libera else "altro"); sys.exit()
+codice = d.get("codice")
+if not codice or ("firma" not in d and "archivio" not in d):
+    print("altro")                                    # risponde, ma non è Labellula
+elif os.path.realpath(codice) != os.path.realpath("."):
+    print("altro")                                    # Labellula di un'altra cartella: non si tocca
+else:
+    print("vecchia" if d.get("riavvio_necessario") or not d.get("firma") else "nostra")
+EOF
+}
+
+risponde() { [ "$(stato "$1")" = "nostra" ]; }
+
+PORTA=""
+for p in 8765 8766 8767 8768 8769 8770 8771 8772 8773 8774 8775; do
+  s=$(stato $p)
+  if [ "$s" = "nostra" ] || [ "$s" = "libera" ]; then PORTA=$p; break; fi
+  if [ "$s" = "vecchia" ]; then
+    echo "Chiudo la versione precedente di Labellula ancora aperta (porta $p)…"
+    PID=$(cat dati/server.pid 2>/dev/null)
+    # solo se quel processo è davvero Labellula
+    if [ -n "$PID" ] && ps -p "$PID" -o command= 2>/dev/null | grep -q "labellula"; then kill "$PID" 2>/dev/null; sleep 1; fi
+    [ "$(stato $p)" = "libera" ] && { PORTA=$p; break; }
+  fi
+done
+[ -z "$PORTA" ] && { echo "Nessuna porta libera tra 8765 e 8775."; exit 1; }
+
+if ! risponde "$PORTA"; then
+  nohup "$PY" -m labellula server --config "$CONFIG" --porta "$PORTA" --non-aprire > dati/server.log 2>&1 &
   echo $! > dati/server.pid
   i=0
-  while [ $i -lt 60 ] && ! risponde; do sleep 0.5; i=$((i + 1)); done
-  risponde || { echo "Labellula non si è avviata: guarda dati/server.log"; exit 1; }
+  while [ $i -lt 60 ] && ! risponde "$PORTA"; do sleep 0.5; i=$((i + 1)); done
+  risponde "$PORTA" || { echo "Labellula non si è avviata: guarda dati/server.log"; exit 1; }
 fi
 URL="http://localhost:$PORTA/"
+[ "$PORTA" != 8765 ] && echo "Labellula è su $URL (la porta 8765 è usata da un altro programma o da un'altra installazione)."
 if command -v open >/dev/null 2>&1; then open "$URL"; else xdg-open "$URL" >/dev/null 2>&1 || echo "Apri $URL"; fi

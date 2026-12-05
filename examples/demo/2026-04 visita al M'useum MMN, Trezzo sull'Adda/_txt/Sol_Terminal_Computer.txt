@@ -1,0 +1,31 @@
+TITOLO: Sol Terminal Computer esposto in un museo a Trezzo sull’Adda
+
+DESCRIZIONE: In primo piano, un computer vintage Sol Terminal Computer con tastiera beige e nera, incastonato in una struttura blu con bordi in legno scuro. Il logo "Processor Technology" è visibile sul pannello superiore. Sullo sfondo, altri apparecchi elettronici sono disposti su un tavolo nero lucido. L’ambiente è interno, probabilmente un museo o esposizione, con pareti bianche e illuminazione artificiale diffusa. I colori dominanti sono il blu del corpo dell’apparecchio, il marrone del legno e il grigio-beige dei tasti. La luce sembra provenire da fonti artificiali, tipiche di un ambiente chiuso. Non si riconosce la stagione né il momento della giornata. Non ci sono persone visibili nell'immagine.
+
+TESTI VISIBILI: Sol Terminal Computer, Processor Technology
+
+LUOGO E PERIODO: Trezzo sull’Adda, Citta metropolitana di Milano, Lombardia, Italia (dalla cartella); 04/2026 (dalla cartella, presunto valido)
+
+OCCASIONE: visita al M'useum MMN (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto inquadrata frontalmente, messa a fuoco sul computer, inquadratura orizzontale, non evidenti difetti
+
+PAROLE CHIAVE: Sol Terminal Computer, Processor Technology, museo, esposizione, computer vintage, blu, beige, nero, legno, tavolo nero, Trezzo sull’Adda
+
+DUBBI: nessuno
+
+---
+File: Sol_Terminal_Computer.jpg
+Cartella: 2026-04 visita al M'useum MMN, Trezzo sull'Adda
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 1280x960 px (Orizzontale)
+Peso file: 0.14 MB
+Luminosità media: 114.2/255
+Hash percettivo: 9abc70436778c0d7
+Nitidezza (indice): 975.1
+Indizi dalle cartelle: data 04/2026 (presunta); luogo Trezzo sull'Adda, Citta metropolitana di Milano, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

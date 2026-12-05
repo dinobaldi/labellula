@@ -1,0 +1,25 @@
+# Relay su srvubt, nella stessa rete Docker di Caddy (che fa da HTTPS su mqtt.baldisrl.com/labellula).
+# La chiave dei lavoratori sta nel file .env accanto a questo (LABELLULA_CHIAVE_LAVORATORE=...), mai su git.
+services:
+  labellula-relay:
+    build:
+      context: ../..
+      dockerfile: tools/servizio/Dockerfile
+    image: labellula-relay
+    container_name: labellula-relay
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TZ=Europe/Rome            # ore dei suggerimenti e dei contatori in ora italiana
+    volumes:
+      - relay_dati:/dati          # volume Docker: prende i permessi dell'utente del container, senza sudo
+    networks: [mqtt_iotserver_net]
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      options: {max-size: "5m", max-file: "3"}
+volumes:
+  relay_dati:
+networks:
+  mqtt_iotserver_net:
+    external: true

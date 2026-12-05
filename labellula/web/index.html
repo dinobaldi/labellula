@@ -18,6 +18,7 @@
       <option value="parole">Solo parole</option>
     </select>
     <button type="submit">Cerca</button>
+    <button id="b-chiedi" type="button" title="Fai una domanda all'archivio: risponde un modello usando le schede, con le foto citate">Chiedi</button>
   </form>
   <nav class="azioni" aria-label="Azioni">
     <button id="b-descrivi" type="button" class="principale" title="Scegli una cartella del PC e fai descrivere le foto">＋ Descrivi foto</button>
@@ -30,6 +31,12 @@
     <select id="anno_da" aria-label="Dall'anno"><option value="">Dal</option></select>
     <select id="anno_a" aria-label="All'anno"><option value="">Al</option></select>
     <select id="persona" aria-label="Persona" hidden><option value="">Tutte le persone</option></select>
+    <select id="risoluzione" aria-label="Risoluzione" title="Risoluzione della foto, in megapixel">
+      <option value="">Risoluzione</option><option value="1">fino a 1 MP</option><option value="3">1–3 MP</option>
+      <option value="6">3–6 MP</option><option value="10">6–10 MP</option><option value="10+">oltre 10 MP</option></select>
+    <select id="nitidezza" aria-label="Nitidezza" title="Nitidezza misurata sull'immagine (indicativa)">
+      <option value="">Nitidezza</option><option value="nitida">nitide</option><option value="poco">poco nitide</option>
+      <option value="sfocata">sfocate o mosse</option></select>
     <label class="link"><input id="verificare" type="checkbox"> Solo da verificare</label>
   </div>
 </header>
@@ -58,6 +65,7 @@
 </div>
 
 <main>
+  <section id="risposta" class="risposta" hidden aria-live="polite"></section>
   <p id="stato" class="stato" aria-live="polite">Caricamento…</p>
   <section id="griglia" class="griglia" aria-label="Risultati"></section>
   <div class="altri"><button id="altri" hidden>Mostra altri risultati</button></div>
@@ -75,6 +83,7 @@
     <button id="p-simili" type="button" title="Foto con una descrizione simile">Foto simili</button>
     <button id="p-cartella" type="button" title="Tutte le foto di questa cartella">Stessa cartella</button>
     <button id="p-copia" type="button" title="Copia la scheda negli appunti">Copia scheda</button>
+    <button id="p-correggi" type="button" title="Correggi la scheda: le correzioni restano anche se l'AI riscrive le altre">Correggi</button>
   </div>
   <div id="p-corpo" class="p-corpo"></div>
 </aside>
@@ -102,7 +111,7 @@
     <p id="c-ollama-esito" class="rientro piccolo" hidden></p>
     <label class="rientro">Modello: <select id="c-modello" aria-label="Modello che descrive le foto"></select>
       <span class="tenue piccolo" id="c-modello-nota"></span></label>
-    <label class="disattivo"><input type="radio" name="motore" value="servizio" disabled> Servizio Labellula a crediti, senza GPU: in arrivo</label>
+    <p class="rientro piccolo">Senza GPU? <button type="button" class="link" id="c-apri-crediti">Elaborazione remota a crediti</button> (sperimentale, sostiene il museo)</p>
   </fieldset>
   <label><input id="c-aggiorna" type="checkbox"> Aggiorna le schede fatte con un prompt più vecchio (<span id="c-versione">ultimo</span>); si riprende da dove ci si era fermati</label>
   <label><input id="c-rifai" type="checkbox"> Riscrivi tutte le schede, anche quelle già aggiornate</label>
@@ -125,13 +134,21 @@
     <li data-t="crediti-li1">Al server arriva solo una <b>copia ridotta e senza metadati</b> (niente GPS, niente nomi delle cartelle se non lo scegli tu).</li>
     <li data-t="crediti-li2">La foto e la scheda <b>non vengono salvate</b> sul server: la scheda arriva subito sul tuo PC.</li>
     <li data-t="crediti-li3">Il riconoscimento dei volti resta sempre e solo sul tuo PC.</li>
-    <li data-t="crediti-li4">Le prime foto sono gratis per provare.</li>
+    <li data-t="crediti-li4">I crediti sono un <b>omaggio per chi fa una donazione</b> a ctrlalt.museum con causale <b>«Labellula»</b>: dona dalla pagina del museo e manda la conferma a <a href="mailto:dino@compvter.it">dino@compvter.it</a>. 5 € → 500 foto, 45 € → 5.000, 90 € → 10.000, 150 € → 20.000; importo libero: 100 foto per euro. I crediti sostituiscono i vantaggi dei pacchetti ConTRoLALTer (tessera, ingressi, catalogo e omaggi).</li>
+    <li data-t="crediti-li6">Come trattiamo foto, codici e suggerimenti: <a href="https://github.com/dinobaldi/labellula/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">Labellula e i tuoi dati</a>.</li>
+    <li data-t="crediti-li5">Servizio <b>sperimentale</b>, su poche GPU di volontari: a volte può essere lento o fermo. Il codice vale 365 giorni dalla consegna.</li>
   </ul>
   <p data-t="crediti-4">Gli incassi sostengono l'associazione culturale comPVter e il museo <a href="https://ctrlalt.museum/" target="_blank" rel="noopener">ctrlalt.museum</a>.</p>
+  <div class="dialogo-piede solo-locale">
+    <label class="codice">Codice <input id="cr-codice" type="text" spellcheck="false" autocomplete="off" placeholder="LBL-XXXX-XXXX-XXXX"></label>
+    <button id="cr-usa" type="button" title="Controlla il codice e usa l'elaborazione remota per descrivere le foto">Usa</button>
+    <button id="cr-locale" type="button" title="Torna a descrivere con Ollama (il codice resta salvato)" hidden>Torna a Ollama</button>
+  </div>
+  <p id="cr-stato" class="piccolo" hidden></p>
+  <div id="cr-servizio" class="piccolo" hidden></div>
   <div class="dialogo-piede">
-    <label class="codice">Codice <input id="cr-codice" type="text" placeholder="LBL-XXXX-XXXX-XXXX" disabled></label>
     <span class="spazio"></span>
-    <a id="cr-acquista" class="pulsante principale" target="_blank" rel="noopener">Acquista crediti</a>
+    <a id="cr-acquista" class="pulsante principale" target="_blank" rel="noopener">Dona e ricevi i crediti</a>
     <a id="cr-dona" class="pulsante" target="_blank" rel="noopener">Sostieni il museo</a>
   </div>
   <p id="cr-nota" class="tenue piccolo"></p>
@@ -144,7 +161,7 @@
   <h3>Tre modi di usare Labellula</h3>
   <ol class="modi">
     <li data-t="aiuto-modo1"><b>Tutto sul tuo PC, gratis.</b> Scarichi Labellula da GitHub e lo installi: serve una scheda video con circa 12 GB di memoria e il programma gratuito Ollama. Le foto non escono mai dal PC. <a id="a-guida" target="_blank" rel="noopener">Guida all'installazione</a>. Una donazione al museo è benvenuta.</li>
-    <li data-t="aiuto-modo2"><b>Elaborazione remota, a crediti, che sostiene il museo.</b> Senza GPU: compri un codice e le foto vengono descritte dalla GPU di Labellula. Al server arriva solo una copia ridotta senza metadati, che non viene salvata; la scheda torna subito sul tuo PC. <i>In preparazione.</i></li>
+    <li data-t="aiuto-modo2"><b>Elaborazione remota, a crediti, che sostiene il museo.</b> Senza GPU: con una donazione al museo ricevi un codice a crediti e le foto vengono descritte dalla GPU di Labellula. Al server arriva solo una copia ridotta senza metadati, che non viene salvata; la scheda torna subito sul tuo PC. <i>Sperimentale.</i></li>
     <li data-t="aiuto-modo3"><b>Chiavi in mano, per musei e archivi.</b> Per collezioni grandi o fondi fotografici: installazione, descrizione, revisione e formati da archivio. Su richiesta.</li>
   </ol>
   <h3>Primi passi</h3>
@@ -182,9 +199,23 @@
   <p class="tenue piccolo">Labellula, di Dino Baldi · <a href="https://github.com/dinobaldi/labellula" target="_blank" rel="noopener">GitHub</a> · software libero <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a> · per <a href="https://ctrlalt.museum/" target="_blank" rel="noopener">ctrlalt.museum</a> e l'associazione <a href="https://ctrlalt.museum/compvter/" target="_blank" rel="noopener">comPVter</a></p>
 </dialog>
 
-<footer class="piede">Tutto gira su questo computer: nessuna foto lascia la macchina. <span id="info"></span>
-  <span class="tricolore">Made in Italy</span> · <a href="https://labellula.it" target="_blank" rel="noopener">labellula.it</a> ·
-  <a id="f-dona" target="_blank" rel="noopener">Sostieni ctrlalt.museum</a> <a id="f-esci" href="/esci" hidden>Esci</a></footer>
+<footer class="piede"><span id="piede-privacy">Tutto gira su questo computer: nessuna foto lascia la macchina.</span> <span id="info"></span>
+  <span class="tricolore">Made in Italy</span> ·
+  <a id="f-dona" target="_blank" rel="noopener">Sostieni ctrlalt.museum</a> ·
+  <button id="f-suggerimenti" type="button" class="link">💬 Suggerimenti</button> <a id="f-esci" href="/esci" hidden>Esci</a>
+  <button id="f-chiudi" type="button" class="link solo-locale" title="Chiude Labellula su questo computer (si riapre con l'icona). Si chiude anche da sola qualche minuto dopo aver chiuso il browser.">⏻ Chiudi Labellula</button></footer>
+<dialog id="d-suggerimenti" class="dialogo" aria-labelledby="d-suggerimenti-t">
+  <form method="dialog" class="dialogo-testa"><h2 id="d-suggerimenti-t">💬 Suggerimenti</h2><button aria-label="Chiudi">✕</button></form>
+  <p data-t="sugg-1">Un'idea, un errore, una scheda sbagliata? Scrivilo qui: arriva a chi sviluppa Labellula, senza bisogno di account.</p>
+  <div class="correggi">
+    <label><span data-t="sugg-testo">Il tuo messaggio</span><textarea id="s-testo" rows="7" maxlength="4000"></textarea></label>
+    <label><span data-t="sugg-email">La tua email (facoltativa, per una risposta)</span><input id="s-email" type="email" maxlength="120" autocomplete="email"></label>
+  </div>
+  <label id="s-codice-riga" hidden><input id="s-codice" type="checkbox" checked> <span data-t="sugg-codice">Allega il mio codice dei crediti (mascherato), così posso essere ricontattato</span></label>
+  <p class="tenue piccolo" data-t="sugg-2">Partono solo il messaggio, l'email se la scrivi, la versione di Labellula, il sistema operativo e il motore in uso. Mai foto, schede o nomi di cartelle. Serve internet.</p>
+  <div class="dialogo-piede"><span id="s-stato" class="piccolo"></span><span class="spazio"></span>
+    <button id="s-invia" type="button" class="principale">Invia</button></div>
+</dialog>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>

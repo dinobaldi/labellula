@@ -16,6 +16,20 @@ Va tenuta aggiornata a ogni modifica che cambia l'installazione o l'uso (vedi an
 - [10. Problemi frequenti](#10-problemi-frequenti)
 - [11. Privacy e sicurezza](#11-privacy-e-sicurezza)
 - [12. Modulo volti (facoltativo)](#12-modulo-volti-facoltativo)
+- [13. Catalogazione per musei e archivi: schede ICCD F e PST](#13-catalogazione-per-musei-e-archivi-schede-iccd-f-e-pst)
+- [14. Elaborazione remota e altri motori](#14-elaborazione-remota-e-altri-motori)
+
+## Novità della 0.3.0, in breve
+
+- **Profilo «museo»**: l'installatore chiede se catalogherai le foto di un museo, un archivio o una collezione; ogni scheda ha allora la sezione OGGETTO con la terminologia catalografica, usata per le bozze di schede ICCD 4.00 F e PST (§13). Si cambia con `python -m labellula profilo museo` o `generale`.
+- **Schede nascoste a scelta**: cartella `.txt` invece di `_txt` (§4); `python -m labellula cartella-schede nascosta` o `visibile` cambia anche dopo.
+- **Filtri Risoluzione e Nitidezza** nella pagina, e la riga «Qualità» in fondo a ogni scheda (§5, §7).
+- **Elaborazione remota a crediti** per chi non ha una scheda video adatta, come omaggio per una donazione a ctrlalt.museum; la pagina mostra crediti, scadenza e quali schede video del servizio sono accese, con la coda (§14).
+- **💬 Suggerimenti** in fondo alla pagina: idee e segnalazioni arrivano a chi sviluppa, senza account (§14.2).
+- **Schede più affidabili** (prompt v5.5): niente luoghi indovinati, niente «(dalla cartella)» senza cartelle, niente dati EXIF ripetuti nel testo, luce naturale riconosciuta. Le schede vecchie si aggiornano con **Aggiorna le schede** (§9).
+- **Avvio più semplice su Linux e macOS**: `sh avvia-labellula.sh` prepara da solo l'ambiente Python e non chiude mai altri programmi sulla porta 8765 (§2.3, §2.4).
+- **Miniature più leggere** (WebP, circa un terzo dello spazio) e **indice che si ricostruisce da solo** dopo un aggiornamento.
+- Informativa [Labellula e i tuoi dati](PRIVACY.md).
 
 ---
 
@@ -23,14 +37,15 @@ Va tenuta aggiornata a ogni modifica che cambia l'installazione o l'uso (vedi an
 
 | | Minimo | Consigliato | Provato |
 |---|---|---|---|
-| Sistema | Windows 10/11, macOS 13+, Linux | | Windows 11 (macOS e Linux: installatore pronto, da provare) |
+| Sistema | Windows 10/11, macOS 13+, Linux | | Windows 11 pulito, Linux, macOS Intel (26/11/2026) |
 | Scheda video | NVIDIA con 8 GB, o Mac Apple Silicon con 16 GB di memoria | NVIDIA con 12 GB o più | RTX 3080 Ti 12 GB |
 | Spazio su disco | ~10 GB per i modelli, più ~1 KB per scheda | SSD | |
 | Software | Python 3.10+, Ollama | Git, exiftool | Python 3.11, Ollama 0.40 |
 
-Tempi misurati su RTX 3080 Ti: **~4 s a foto con il prompt v4, ~6,5 s con il v5**, cioè circa 550 foto all'ora.
+Tempi misurati su RTX 3080 Ti: **~6 s a foto con il prompt v5**, cioè circa 600 foto all'ora (480 se la GPU lavora
+al massimo l'80% del tempo, come fa l'elaborazione remota).
 Senza scheda video Ollama funziona lo stesso, ma è molto più lento: adatto solo per provare poche foto.
-**Se non hai una GPU adatta**, la descrizione delle foto è troppo lenta per un archivio vero: usa la GPU di un altro computer della rete (§3bis) oppure l'elaborazione remota a crediti (in preparazione), che sostiene ctrlalt.museum. La ricerca invece funziona su qualsiasi PC.
+**Se non hai una GPU adatta**, la descrizione delle foto è troppo lenta per un archivio vero: usa la GPU di un altro computer della rete (§3bis) oppure l'elaborazione remota a crediti (§14), che sostiene ctrlalt.museum. La ricerca invece funziona su qualsiasi PC, anche un portatile da 16 GB senza scheda video.
 
 ## 2. Installazione passo passo (anche se non hai mai usato GitHub)
 
@@ -68,6 +83,7 @@ Puoi spostare la cartella dove vuoi (per esempio in Documenti): basta farlo **pr
    - Se macOS propone di installare gli **Strumenti da riga di comando**, accetta e poi rilancia il comando del punto 3.
    - Se manca Python 3.10 o più recente, scaricalo da <https://www.python.org/downloads/macos/>, installalo e rilancia il punto 3.
 5. Alla fine trovi **Labellula.command** sul desktop: doppio clic per aprire Labellula.
+   In alternativa, dalla cartella di Labellula: `sh avvia-labellula.sh` (se l'ambiente Python manca lo prepara da solo).
 
 ### 2.4 Linux (Ubuntu, Debian, Mint e simili)
 1. Apri il **Terminale** (Ctrl + Alt + T).
@@ -82,6 +98,7 @@ Puoi spostare la cartella dove vuoi (per esempio in Documenti): basta farlo **pr
    ```
 4. Rispondi alle domande. L'installazione di Ollama chiede la password di amministratore.
 5. Alla fine trovi **Labellula** nel menu delle applicazioni (e sul desktop, se c'è).
+   In alternativa, dalla cartella di Labellula: `sh avvia-labellula.sh` (anche dopo un `git clone`: prepara da solo l'ambiente Python).
 
 ### 2.5 Cosa fa l'installatore, in breve
 L'installatore chiede conferma prima di ogni cosa che scarica o installa:
@@ -179,18 +196,22 @@ Le voci più utili:
 
 | Voce | A cosa serve |
 |---|---|
-| `archivio.estensioni` | formati delle foto: JPG, PNG e **HEIC/HEIF** (iPhone e molti Android; serve il pacchetto `pillow-heif`, installato dall'installatore). Le HEIC si vedono in tutti i browser: la pagina le converte al volo in JPEG |
+| `archivio.estensioni` | formati delle foto: JPG, PNG e **HEIC/HEIF** (iPhone e molti Android; serve il pacchetto `pillow-heif`, installato dall'installatore). Le HEIC si vedono in tutti i browser: la pagina le converte al volo |
 | `archivio.salta_cartelle` | cartelle da non elaborare (nomi, senza maiuscole) |
+| `schede.cartella_txt` | `_txt` (visibile, predefinita) o `.txt` (nascosta: su macOS e Linux da sola, su Windows con l'attributo «nascosto»). L'installatore lo chiede; per cambiare dopo, senza rifare le schede: `python -m labellula cartella-schede nascosta` (o `visibile`) rinomina le cartelle in tutto l'archivio |
 | `descrizione.lingua` | lingua delle schede: `it`, `en`, `fr`, `de`, `es`; si cambia anche dal menu della lingua in alto nella pagina (vale per la pagina e per le nuove schede). Per riscrivere le schede esistenti nella nuova lingua: «＋ Descrivi foto» › «Aggiorna» |
 | `descrizione.prompt` | `v5` (predefinito) o `v4` |
 | `descrizione.contesto` | chi scatta e cosa fotografa di solito, in una frase. Aiuta il modello, ma lo condiziona: lascialo vuoto se l'archivio è vario |
 | `descrizione.categorie` | l'elenco fisso di categorie tra cui il modello sceglie |
 | `descrizione.luoghi_noti` | nomi delle tue cartelle che solo tu sai spiegare, es. `"Casa": "abitazione a Pavia"` |
+| `dati.cartella` | dove stanno indice di ricerca e miniature (si ricreano sempre). Relativo = accanto a `config.yaml`; anche assoluto, con `~` o variabili, es. `~/.local/share/labellula` o `%LOCALAPPDATA%/Labellula`. Le schede non sono qui: stanno accanto alle foto |
 | `server.indirizzo` | `127.0.0.1` = solo questo PC (consigliato) |
 | `servizio.url_acquisto`, `servizio.url_donazioni` | link dei pulsanti dell'elaborazione remota e delle donazioni |
 | `volti.attivo` | modulo volti, spento di default |
 
 Anche la pagina web può cambiare `archivio.radice` (pulsante **Imposta come archivio**): prima salva una copia `config.yaml.bak-AAAAMMGG-hhmmss`.
+
+**Spostare o rinominare la cartella delle foto.** Le schede sono file di testo nella cartella `_txt` accanto alle foto, quindi si spostano con loro. Dopo lo spostamento la pagina avvisa che l'archivio non c'è più: **＋ Descrivi foto** › scegli la nuova posizione › **Imposta come archivio**. L'indice viene ricostruito dalle schede, senza rifarle e senza spendere crediti. Attenzione alle cartelle temporanee (`/tmp`, la cartella Download svuotata in automatico): se il sistema le cancella, con le foto spariscono anche le schede.
 
 ## 5. Primo uso dalla pagina web
 
@@ -205,8 +226,13 @@ Anche la pagina web può cambiare `archivio.radice` (pulsante **Imposta come arc
    - **Aggiorna**: riscrive solo le schede fatte con un prompt più vecchio. **A lotti**: una sottocartella alla volta, con la ricerca aggiornata dopo ognuna; consigliato per gli archivi grandi.
    - Durante un lavoro Windows non va in sospensione (senza cambiare le impostazioni del risparmio energetico).
 4. Alla fine la ricerca si aggiorna da sola. Se la cartella è fuori dall'archivio, **Imposta come archivio**.
-5. Cerca. Clic su una foto: scheda completa, **Foto simili**, **Stessa cartella**, **Copia scheda**; frecce ← → per scorrere.
-6. Altri strumenti: **Solo da verificare** (schede con dubbi del modello), **☆ Salva ricerca**, **Esporta CSV**, **?** per l'aiuto.
+5. Cerca. Clic su una foto: scheda completa, **Foto simili**, **Stessa cartella**, **Copia scheda**, **Correggi**; frecce ← → per scorrere.
+6. **Chiedi**: scrivi una domanda nel campo di ricerca («quando siamo stati a Torino?») e premi **Chiedi** (§6).
+7. Filtri: **Risoluzione** (fino a 1, 1–3, 3–6, 6–10, oltre 10 megapixel) e **Nitidezza** (nitide, poco nitide, sfocate o mosse: una stima indicativa) aiutano a scegliere le foto migliori da pubblicare o da riacquisire.
+8. Altri strumenti: **Solo da verificare** (schede con dubbi del modello), **☆ Salva ricerca**, **Esporta CSV**, **?** per l'aiuto.
+9. **Chiudere.** Quando chiudi il browser, Labellula si chiude da sola dopo 3 minuti (se non sta descrivendo foto).
+   Per chiuderla subito: **⏻ Chiudi Labellula** in fondo alla pagina. Si riapre con l'icona sul desktop. Con l'accesso
+   da telefono e tablet attivo resta sempre accesa; `server.chiusura_automatica_minuti: 0` la tiene sempre accesa.
 
 ## 6. Uso dalla riga di comando
 
@@ -220,7 +246,32 @@ python -m labellula descrivi --modello gemma3:12b --limite 20   # prova un altro
 python -m labellula indicizza                 # indice per parole (secondi)
 python -m labellula vettori                   # ricerca per significato (GPU; poi solo le schede nuove)
 python -m labellula server [--porta 8765] [--non-aprire]
+python -m labellula chiedi "quando siamo stati a Torino?"   # domanda all'archivio, con le foto citate
+python -m labellula xmp                       # file XMP accanto alle foto (digiKam, darktable, Bridge…)
+python -m labellula iccd --scheda F           # bozza ICCD scheda F (fotografia) in bozza_iccd_f.csv
+python -m labellula iccd --scheda PST         # bozza ICCD scheda PST (oggetti scientifici e tecnologici)
+python -m labellula doppioni                  # foto quasi uguali e la più nitida di ogni gruppo (doppioni.csv)
+python -m labellula valuta prepara --quante 200   # set di riferimento da valutare a mano (valutazione.csv)
+python -m labellula valuta riepilogo          # punteggio per modello
+python -m labellula descrivi --modello gemma3:12b --cartella-schede _txt_gemma   # altro modello, senza toccare le schede
 ```
+
+**Correggere le schede.** Nella scheda di una foto, **Correggi**: titolo, descrizione, testi, luogo, occasione,
+categoria e parole chiave. La scheda riceve nel piè la riga «Corretta a mano» e da quel momento `--aggiorna` e
+`--rifai` non la riscrivono (per farla rifare all'AI, cancella il file della scheda). Dal computer con Labellula
+puoi anche spiegare un nome delle tue cartelle: viene aggiunto a `luoghi_noti` in `config.yaml` e vale per le
+schede successive.
+
+**Chiedi.** Scrivi una domanda nel campo di ricerca e premi **Chiedi**: Labellula cerca le schede pertinenti e
+un modello risponde usando solo quelle, con i numeri delle foto citate. Il modello è quello di Ollama (anche di un
+altro PC della rete) indicato da `modello.domande` in `config.yaml` (vuoto = lo stesso che descrive le foto).
+
+**XMP.** `xmp` scrive `FOTO.xmp` accanto a ogni foto (il file della foto non viene toccato) con titolo, descrizione,
+parole chiave e categoria, luogo e testo alternativo: li leggono digiKam, darktable, Adobe Bridge, Photo Mechanic e
+gli altri programmi che usano i file XMP «sidecar». Un `.xmp` scritto da un altro programma non viene mai modificato.
+
+**Bozze ICCD** per musei e archivi: vedi §13.
+
 Tutti i comandi accettano `--config altro.yaml`. Gli errori finiscono in `dati/descrizione_errori.log`,
 le schede in cui il modello si è ripetuto in `dati/descrizione_da_verificare.txt`.
 
@@ -246,11 +297,14 @@ File: DSCF4846.JPG
 Data: 04/02/2024 15:12 (da EXIF)
 Fotocamera: FUJIFILM X-T4
 Indizi dalle cartelle: data 04/02/2024 (confermata dall'EXIF); luogo Torino, ... (presunto)
-Generato con: qwen3-vl:8b-instruct (prompt v5)
+Qualità: 26,1 MP (oltre 10 MP), nitida
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)
 ```
 
 - Le schede sono testo semplice UTF-8: si possono leggere, correggere a mano e copiare con le foto.
 - Ogni informazione su luogo e data riporta la fonte: EXIF, GPS, cartella, nome del file, immagine.
+- **Qualità**: risoluzione in megapixel con la sua classe e una stima della nitidezza (nitida, poco nitida, sfocata o mossa); servono anche ai filtri della pagina.
+- Con il profilo «museo» c'è anche la sezione **OGGETTO** con la terminologia catalografica (§13).
 - Due foto con lo stesso nome ed estensione diversa nella stessa cartella (`IMG_1.jpg`, `IMG_1.png`) condividono il nome della scheda: oggi la seconda viene saltata e segnalata.
 
 ## 8. Dare buoni nomi alle cartelle
@@ -271,9 +325,11 @@ I nomi che nessun elenco conosce (`Casa`, il nome di un'azienda) si spiegano in 
 cd labellula
 git pull
 python -m pip install -r requirements.txt
-python -m labellula indicizza
 ```
-Le schede già scritte restano valide: le versioni nuove del prompt si applicano solo con `--rifai`.
+Oppure scarica di nuovo lo ZIP e rilancia l'installatore: `config.yaml`, schede e indice restano.
+Su Linux e macOS `sh avvia-labellula.sh` aggiorna da solo le librerie quando servono. L'indice di ricerca, se la versione nuova lo richiede, si ricostruisce da solo al primo avvio.
+
+Le schede già scritte restano valide. Per applicare il prompt nuovo: **＋ Descrivi foto** › spunta **Aggiorna le schede fatte con un prompt più vecchio**, oppure `python -m labellula descrivi --aggiorna` (le schede corrette a mano non vengono mai riscritte).
 
 ## 10. Problemi frequenti
 
@@ -311,3 +367,166 @@ Il riconoscimento dei volti è un modulo separato, spento di default, **non anco
 Quando c'è, la ricerca legge il registro `labellula_identita.json` nella radice dell'archivio se `volti.attivo: true`.
 Attenzione alle licenze: alcuni pesi pre-addestrati per i volti sono solo per uso non commerciale (vedi [licenze](LICENZE.md)).
 I dati biometrici sono dati particolari secondo il GDPR (art. 9): restano sempre sul tuo PC.
+
+## 13. Catalogazione per musei e archivi: schede ICCD F e PST
+
+In Italia i beni culturali si catalogano con gli standard dell'**ICCD** (Istituto Centrale per il Catalogo e la
+Documentazione, Ministero della Cultura): ogni tipo di bene ha la sua **scheda**, con paragrafi, campi e sottocampi
+identificati da sigle di quattro lettere (TSK, OGTD, SGTI…), vocabolari e campi obbligatori. Le schede alimentano il
+Catalogo generale dei beni culturali (SIGECweb) e sono il riferimento anche per musei, archivi e fondi privati.
+
+Compilare una scheda è un lavoro lungo, e per le fotografie e per le collezioni tecnologiche la parte più lenta è
+proprio quella che Labellula fa già: guardare l'immagine, descriverla, trascrivere le scritte, ricavare data e luogo
+dai metadati. **Labellula trasforma le sue schede in bozze di schede ICCD versione 4.00**, con le sigle e i
+vocabolari della normativa, e dice per ogni bozza quali campi obbligatori restano da completare.
+
+### Il profilo «museo»
+
+Per musei, archivi e collezioni conviene il profilo **museo** (l'installatore lo chiede; dopo:
+`python -m labellula profilo museo`, e `profilo generale` per tornare indietro). Ogni nuova scheda ha in più la
+sezione **OGGETTO**, quando la foto documenta un oggetto, scritta con la terminologia della catalogazione:
+
+```
+OGGETTO: Definizione: oscilloscopio digitale; Denominazione: LeCroy WaveAce 214; Costruttore: LeCroy;
+Materia: plastica, metallo; Tecnica: non determinabile; Datazione: 2010 circa (da modello noto)
+```
+
+- **Definizione**: la tipologia generica al singolare, come nei vocabolari ICCD («calcolatore elettronico da
+  tavolo», «macchina per scrivere»), non il nome commerciale; **Denominazione**: il nome o il modello.
+- **Datazione** con il criterio tra parentesi (da iscrizione, da modello noto, da confronto).
+- Nell'esportazione **PST** questi valori vanno in OGTD, OGDN, AUTN (ruolo «costruttore»), MTCM, MTCT e nella
+  cronologia (DTZG, DTSI/DTSF, DTM), sempre segnalati come proposte da verificare con l'oggetto davanti.
+
+Le schede fatte prima di cambiare profilo hanno l'etichetta senza «+museo»: «＋ Descrivi foto» › «Aggiorna» le rifà.
+Archivi di famiglia e aziendali restano con il profilo **generale**, senza la sezione OGGETTO.
+
+### Quale scheda
+
+| | **F – Fotografia** | **PST – Patrimonio scientifico e tecnologico** |
+|---|---|---|
+| Il bene catalogato è | la fotografia stessa | l'oggetto fotografato (computer, strumento, macchina) |
+| Esempi | archivi e fondi fotografici, fototeche, giornali e riviste, studi fotografici, archivi di famiglia donati | musei della scienza e della tecnica, collezioni universitarie, musei d'impresa, ctrlalt.museum |
+| La foto finisce in | è il bene: soggetto, titolo, luogo e data della ripresa, dati tecnici del file | documentazione fotografica (FTA) dell'oggetto |
+| Comando | `iccd --scheda F` | `iccd --scheda PST` |
+
+### Cosa compila Labellula
+
+**Scheda F**
+
+| Sigla | Campo ICCD | Da dove viene |
+|---|---|---|
+| TSK, LIR | Tipo scheda, livello | «F», «I» (inventario: il livello di una bozza) |
+| OGTD, QNTN | Definizione, quantità | «fotografia digitale», 1 |
+| SGTI, SGTD | Soggetto: identificazione, indicazioni | titolo e descrizione della scheda di Labellula |
+| SGLA, SGLS | Titolo attribuito e sua fonte | titolo; «del catalogatore (titolo proposto da Labellula, da verificare)» |
+| DTZG, DTSI, DTSF, DTM, DTT | Cronologia e motivazione | anno dalla data EXIF («analisi tecnica») o dal nome della cartella («documentazione»), secolo nel vocabolario chiuso (XX, XXI) |
+| LRD, LRO | Data e occasione della ripresa | data EXIF (AAAA/MM/GG), occasione della scheda |
+| LRCS, LRCR, LRLT | Luogo della ripresa | dal GPS: Stato, regione, località più vicina (da verificare: il comune ISTAT può essere diverso) |
+| MTX, MTCT | Colore, tecnica | «BN» o «C» guardando la foto; «fotografia digitale/ Hard-Disk» |
+| FVCF, FVCP, FVCC, FVCM | Caratteristiche della fotografia digitale | formato (.jpeg, .png, .heic), software EXIF, profondità di colore, misure in pixel |
+| ISEI | Iscrizioni: trascrizione | testi visibili nella foto |
+| FTAN, FTAX, FTAP, FTAK | Documentazione fotografica | percorso nell'archivio, «documentazione allegata», «fotografia digitale», nome del file |
+| CMPD | Anno di redazione | anno corrente |
+| OSS | Osservazioni | dichiarazione di bozza con il modello usato, luogo e periodo proposti, dubbi del modello, correzioni a mano |
+
+**Scheda PST**: TSK «PST», LIR «I», CTC (parole chiave), QNTN, DES (descrizione), ISEI (marchi, modelli, matricole
+leggibili nella foto: sono spesso la chiave per identificare un oggetto tecnico), FTAN, FTAX, FTAP, FTAM (didascalia),
+FTAD (data della foto), FTAK, CMPD, OSS. Definizione e tipologia dell'oggetto, costruttore, datazione, materia e
+misure restano a chi cataloga, con l'oggetto davanti: una fotografia non basta a stabilirle con certezza.
+
+### I dati del tuo ente, una volta sola
+
+I valori uguali per tutte le schede si scrivono in `config.yaml`, sezione `iccd`, con le sigle ICCD; valgono per
+tutte le bozze e prevalgono sui valori proposti:
+
+```yaml
+iccd:
+  NCTR: "03"                     # codice Regione
+  ESC: "S123"                    # ente schedatore (codice ICCD)
+  ECP: "S123"                    # ente competente per tutela
+  PVCS: "Italia"
+  PVCR: "Lombardia"
+  PVCP: "PV"
+  PVCC: "Pavia"
+  LDCT: "museo"
+  LDCN: "ctrlalt.museum"
+  CMPN: "Cognome, Nome"           # responsabile ricerca e redazione
+  FUR: "Cognome, Nome"           # funzionario responsabile
+```
+
+### Come si usa
+
+```sh
+python -m labellula iccd --scheda F                         # bozza_iccd_f.csv: una riga per foto
+python -m labellula iccd --scheda PST --cartella "D:/Museo/Commodore"
+python -m labellula iccd --scheda F --formato testo         # bozza_iccd_f.txt: schede con paragrafi e sigle
+```
+
+- **CSV** (Excel, LibreOffice): una colonna per sottocampo, intestata «SIGLA - Nome», con `*` se obbligatorio; l'ultima
+  colonna, **DA_COMPLETARE**, elenca le sigle obbligatorie ancora vuote.
+- **Testo**: ogni scheda con i paragrafi (CD, OG, SG, DT, LR, MT…) e i campi come negli esempi delle norme ICCD;
+  `[da compilare]` accanto agli obbligatori vuoti. Comodo da leggere, verificare e ricopiare.
+
+Flusso consigliato: 1) descrivi le foto; 2) correggi le schede sbagliate dalla pagina (**Correggi**); 3) scrivi la
+sezione `iccd` di `config.yaml`; 4) esporta; 5) chi cataloga controlla, completa e porta le schede nel proprio
+sistema (SIGECweb o altro). Labellula non invia nulla al Catalogo generale.
+
+### Limiti da conoscere
+
+- Sono **bozze**: livello inventario (LIR «I»), da verificare campo per campo. Il modello può sbagliare oggetti,
+  luoghi e scritte; le trascrizioni (ISEI) vanno confrontate con l'immagine.
+- La data EXIF è quella dell'orologio della fotocamera; per una scansione è la data della scansione, non della
+  ripresa originale: in quel caso cambia OGTD (per esempio «positivo») e la cronologia.
+- Il luogo del GPS è la località più vicina con più di 1000 abitanti, non necessariamente il comune ISTAT.
+- I codici (NCTN, ESC, ECP) li assegna l'ICCD o l'ente: Labellula non li inventa.
+
+### Le normative di riferimento
+
+Per compilare e verificare le schede fanno fede i documenti ufficiali (tracciato, norme di compilazione, vocabolari):
+
+- ICCD, [Normative di catalogazione](https://iccd.cultura.gov.it/it/normative): l'elenco completo, per tutti i tipi di bene
+- ICCD, [F – Fotografia, versione 4.00](https://iccd.cultura.gov.it/it/ricercanormative/62/f-fotografia-4_00)
+- ICCD, [PST – Patrimonio scientifico e tecnologico, versione 4.00](https://iccd.cultura.gov.it/it/ricercanormative/66/pst-patrimonio-scientifico-e-tecnologico-4_00)
+- ICCD, [Normativa trasversale 4.00](https://iccd.cultura.gov.it/getFile.php?id=5739): paragrafi comuni (localizzazione, cronologia, documentazione, accesso ai dati, compilazione)
+- ICCD, [Strumenti terminologici](https://iccd.cultura.gov.it/it/strumenti-terminologici): vocabolari e thesauri da usare nei campi a vocabolario
+- IPTC, [Photo Metadata Standard](https://iptc.org/standards/photo-metadata/): i campi dei file XMP che Labellula scrive accanto alle foto
+
+## 14. Elaborazione remota e altri motori
+
+- `motore: "remoto"`: **elaborazione a crediti**, per chi non ha una scheda video adatta (anche un portatile da 16 GB).
+  Dalla pagina, **Elaborazione remota** › scrivi il codice › **Usa**: compaiono i crediti rimasti e la data di scadenza del codice; **Torna a Ollama**
+  per tornare indietro. **Stato del servizio** mostra quali schede video sono accese (libera, al lavoro, in pausa, spenta), quante foto sono in coda e l'attesa stimata. Il codice è un omaggio per chi fa una donazione a ctrlalt.museum: vedi §14.1 qui sotto. Al servizio arriva solo la copia ridotta senza metadati, con un prompt senza cartelle, nomi di
+  file e GPS (salvo `descrizione.percorso_al_remoto: true`); la foto non viene salvata e la scheda viene scritta sul
+  tuo PC. Una foto descritta = un credito; se c'è un errore il credito non si scala.
+- `motore: "openai"` con `openai_url`: qualsiasi servizio compatibile con l'API OpenAI (vLLM, LM Studio, llama.cpp,
+  oai-gateway, servizi in cloud). La chiave, se serve, sta in una variabile d'ambiente il cui nome va in
+  `openai_chiave_env`. Su internet il prompt non contiene cartelle, nomi di file e GPS.
+- Per chi gestisce il servizio: relay e lavoratore sono in `labellula/servizio/`, l'installazione in
+  `tools/servizio/LEGGIMI.md` e `tools/lavoratore_windows.ps1`. Il lavoratore tiene la GPU al massimo all'80% del
+  tempo e si ferma se la scheda è troppo calda o se il PC è usato per altro.
+
+### 14.1 Come avere un codice a crediti *(servizio sperimentale)*
+
+I crediti sono un **omaggio per chi sostiene ctrlalt.museum**, il museo dell'informatica dell'associazione culturale comPVter APS, con una donazione dedicata a Labellula.
+
+1. Fai una donazione dalla pagina **[Diventa un ConTRoLALTer](https://ctrlalt.museum/ctrlalter/)**, con uno degli importi qui sotto o con un importo libero, e indica **«Labellula»** nella causale, nelle note dell'ordine o nel messaggio.
+2. Manda la conferma della donazione a **[dino@compvter.it](mailto:dino@compvter.it)**.
+3. Ricevi per email un codice `LBL-XXXX-XXXX-XXXX` con i crediti in omaggio. In Labellula: **Elaborazione remota** › scrivi il codice › **Usa**.
+
+| Donazione con causale «Labellula» | Crediti in omaggio (1 credito = 1 foto descritta) |
+|---|---|
+| 5 € | 500 |
+| 45 € | 5.000 |
+| 90 € | 10.000 |
+| 150 € | 20.000 |
+| importo libero | 100 per ogni euro |
+
+Le donazioni per Labellula sostengono il museo attraverso il progetto: **al posto dei vantaggi dei pacchetti ConTRoLALTer** (tessera, ingressi, visita guidata, catalogo, cartoline e carte da gioco) **si ricevono i crediti di Labellula**. Chi desidera anche quei vantaggi può aggiungere una normale donazione ConTRoLALTer.
+
+Il servizio è **sperimentale**: gira su poche GPU messe a disposizione da volontari, quindi a volte può essere lento o fermo e non c'è garanzia di disponibilità. Il codice vale **365 giorni** dalla consegna: dopo, i crediti non usati si azzerano. Le foto con un errore non scalano crediti. Il codice è personale: chi lo conosce può usarne i crediti.
+
+Come vengono trattati foto, codici e suggerimenti: [Labellula e i tuoi dati](PRIVACY.md).
+
+### 14.2 Suggerimenti
+
+In fondo alla pagina, **💬 Suggerimenti** apre una finestra per mandare idee, errori o schede sbagliate a chi sviluppa Labellula, **senza bisogno di un account**. Partono solo il messaggio, l'email se la scrivi, la versione di Labellula, il sistema operativo e il motore in uso: mai foto, schede o nomi di cartelle. Chi ha un codice dei crediti può allegarlo: arriva **mascherato** (`LBL-XXXX…XXXX`), così chi lo riceve sa chi ricontattare ma non può usarlo. Serve internet.

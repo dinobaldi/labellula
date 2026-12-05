@@ -64,6 +64,12 @@ Scrivi-Titolo "Diagnosi"
 
 Scrivi-Titolo "2. Verifica dell'hardware"
 & $python -m labellula verifica --configura
+if (Chiedi-Si "Catalogherai le foto di un museo, di un archivio o di una collezione? (profilo museo: terminologia catalografica e bozze di schede conformi agli standard ICCD 4.00 del Ministero della Cultura, F - Fotografia e PST - Patrimonio scientifico e tecnologico)" $false) {
+    & $python -m labellula profilo museo
+}
+if (Chiedi-Si "Vuoi le schede in cartelle nascoste (.txt) invece che visibili (_txt) accanto alle foto?" $false) {
+    & $python -m labellula cartella-schede nascosta
+}
 $r = & $python -m labellula verifica --json | ConvertFrom-Json
 
 # ------------------------------------------------------------------ 3. Ollama e modelli
@@ -97,7 +103,7 @@ if ($adatto) {
     }
 } else {
     Write-Host "Questo PC non è adatto a descrivere le foto in locale: non scarico i modelli (risparmi circa 8 GB)."
-    Write-Host "Labellula è impostato per l'elaborazione remota a crediti (in preparazione), che sostiene ctrlalt.museum."
+    Write-Host "Labellula è impostato per l'elaborazione remota a crediti (sperimentale): il codice è un omaggio per chi dona a ctrlalt.museum, vedi docs/GUIDA.md §14.1."
     if (Chiedi-Si "Vuoi comunque la ricerca per significato? Serve Ollama (2 GB) e un modello da 1,2 GB, va bene anche senza GPU." $false) {
         if (-not $ollamaPronto -and (Get-Command winget -ErrorAction SilentlyContinue)) { winget install --id Ollama.Ollama -e --accept-source-agreements --accept-package-agreements }
         $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")

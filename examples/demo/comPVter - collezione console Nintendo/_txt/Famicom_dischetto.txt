@@ -1,0 +1,32 @@
+TITOLO: Dischetto Famicom Ultraman e sua custodia originale
+
+DESCRIZIONE: Due oggetti vintage sono disposti su una superficie chiara: a sinistra, un cartone trasparente con la copertina del gioco "Ultraman" per Nintendo Famicom, che mostra l’eroe in posa dinamica accanto a un mostro; a destra, il dischetto giallo del gioco, con etichetta nera e testo rosso. Il design della copertina include grafiche spaziali blu scuro e caratteri in giapponese e inglese. L’ambiente è interno, illuminato da luce naturale diffusa, probabilmente proveniente da una finestra. I colori dominanti sono il blu, il rosso e il giallo. La foto è stata scattata durante la mattina primaverile (confermato dal file EXIF). Non ci sono persone presenti.
+
+TESTI VISIBILI: ULTRAMAN, ウルトラマン, 怪獣帝国の逆襲, BANDAI, C BANDAI 1986 MADE IN JAPAN, NINTENDO, BAN-ULM, ©円谷プロ, ©BANDAI 1986 JAPAN
+
+LUOGO E PERIODO: non determinabile; 27 maggio 2012, ore 11:55, mattina (da EXIF)
+
+OCCASIONE: non determinabile
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: scatto frontale di oggetti statici, messa a fuoco su entrambi gli elementi, inquadratura orizzontale, luce uniforme senza ombre marcate, immagine nitida con dettagli chiari
+
+PAROLE CHIAVE: dischetto Famicom, Ultraman, Nintendo, custodia gioco, hardware vintage, giallo, blu, rosso, copertina giapponese, primavera, mattina
+
+DUBBI: nessuno
+
+---
+File: Famicom_dischetto.jpg
+Cartella: comPVter - collezione console Nintendo
+Data: 27/05/2012 11:55 (da EXIF)
+Fotocamera: Apple iPhone 4
+Software: 5.1.1
+Dimensioni: 2000x1494 px (Orizzontale)
+Peso file: 0.71 MB
+Luminosità media: 173.2/255
+Hash percettivo: bb82c478b5374bc4
+Nitidezza (indice): 382.9
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

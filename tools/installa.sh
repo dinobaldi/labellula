@@ -65,6 +65,7 @@ if [ ! -x .venv/bin/python ]; then                           # ambiente separato
 fi
 VPY="$RADICE/.venv/bin/python"
 "$VPY" -m pip install --disable-pip-version-check -q -r requirements.txt
+touch .venv/.requisiti-installati 2>/dev/null || true
 echo "Librerie installate in .venv"
 if "$VPY" -m pip install --disable-pip-version-check -q pillow-heif; then
   echo "Supporto per le foto HEIC (iPhone) installato."
@@ -78,6 +79,12 @@ titolo "Diagnosi"
 
 titolo "2. Verifica dell'hardware"
 "$VPY" -m labellula verifica --configura || true
+if chiedi "Catalogherai le foto di un museo, di un archivio o di una collezione? (profilo museo: terminologia catalografica e bozze di schede conformi agli standard ICCD 4.00 del Ministero della Cultura, F - Fotografia e PST - Patrimonio scientifico e tecnologico)" n; then
+  "$VPY" -m labellula profilo museo || true
+fi
+if chiedi "Vuoi le schede in cartelle nascoste (.txt) invece che visibili (_txt) accanto alle foto?" n; then
+  "$VPY" -m labellula cartella-schede nascosta || true
+fi
 JSON=$("$VPY" -m labellula verifica --json || true)
 campo() { printf '%s' "$JSON" | "$VPY" -c "import json,sys; print(json.load(sys.stdin).get('$1', ''))"; }
 VERDETTO=$(campo verdetto)
@@ -123,7 +130,7 @@ case "$VERDETTO" in
     ;;
   *)
     echo "Questo computer non è adatto a descrivere le foto in locale: non scarico i modelli (risparmi circa 8 GB)."
-    echo "Labellula è impostato per l'elaborazione remota a crediti (in preparazione), che sostiene ctrlalt.museum."
+    echo "Labellula è impostato per l'elaborazione remota a crediti (sperimentale): il codice è un omaggio per chi dona a ctrlalt.museum, vedi docs/GUIDA.md §14.1."
     if chiedi "Vuoi comunque la ricerca per significato? Serve Ollama (2 GB) e un modello da 1,2 GB, va bene anche senza GPU." n; then
       { [ "$OLLAMA" = "True" ] || installa_ollama; } && "$VPY" -m labellula modelli --solo-ricerca || true
     fi

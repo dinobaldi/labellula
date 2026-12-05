@@ -3,8 +3,8 @@
 
 const $ = (id) => document.getElementById(id);
 const stato = { filtri: {}, pagina: 1, totale: 0, risultati: [], aperta: -1, info: {}, simili: null };
-const CAMPI = ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "cartella", "verificare"];
-const NOMI_FILTRI = { categoria: "categoria", anno_da: "dal", anno_a: "al", persona: "persona",
+const CAMPI = ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza", "cartella", "verificare"];
+const NOMI_FILTRI = { categoria: "categoria", anno_da: "dal", anno_a: "al", persona: "persona", risoluzione: "risoluzione", nitidezza: "nitidezza",
   cartella: "cartella", verificare: "da verificare" };
 
 function esc(s) {
@@ -69,16 +69,24 @@ async function invia(percorso, corpo = {}) {
   return j;
 }
 
+// «12,2 MP (oltre 10 MP), nitida»: stesse classi di labellula/foto.py (CLASSI_MP, CLASSI_NITIDEZZA)
+function qualita(mp, nit) {
+  if (mp == null) return "";
+  const r = mp < 1 ? "fino a 1 MP" : mp < 3 ? "1–3 MP" : mp < 6 ? "3–6 MP" : mp < 10 ? "6–10 MP" : "oltre 10 MP";
+  const n = nit == null ? "" : nit < 120 ? "sfocata o mossa" : nit < 400 ? "poco nitida" : "nitida";
+  return esc(`${mp.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} MP (${T(r)})` + (n ? `, ${T(n)}` : ""));
+}
+
 // ------------------------------------------------------------------ form e indirizzo
 function leggiForm() {
   const f = {};
-  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona"]) f[c] = $(c).value.trim();
+  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza"]) f[c] = $(c).value.trim();
   f.cartella = stato.filtri.cartella || "";
   f.verificare = $("verificare").checked ? "1" : "";
   return f;
 }
 function scriviForm(f) {
-  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona"]) $(c).value = f[c] || (c === "modo" ? "misto" : "");
+  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza"]) $(c).value = f[c] || (c === "modo" ? "misto" : "");
   $("verificare").checked = f.verificare === "1";
   mostraFiltriAttivi(f);
 }
@@ -143,6 +151,7 @@ async function caricaFiltri() {
       `${(m.modello || T("sconosciuto")).replace(/\s*\(prompt/, ", prompt").replace(/\)$/, "")} (${m.n.toLocaleString(LOCALE)})`).join(" · ") + ".";
   } catch { /* niente */ }
   for (const id of ["f-dona", "cr-dona"]) { $(id).href = info.url_donazioni || "https://ctrlalt.museum/"; }
+  aggiornaPiede(info);
   $("b-descrivi").hidden = !info.lavori;
   const rete = info.rete || {};
   $("f-esci").hidden = rete.da_questo_computer !== false;      // chi entra dalla rete può uscire
@@ -152,6 +161,11 @@ async function caricaFiltri() {
   mostraRete(rete);
   if (info.in_demo) {
     $("fascia-testo").innerHTML = T("Stai guardando l'<b>archivio dimostrativo</b>: foto di ctrlalt.museum. Per le tue foto: <b>＋ Descrivi foto</b> › scegli la cartella › <b>Imposta come archivio</b>.");
+  } else if (info.archivio_mancante) {
+    $("fascia-testo").hidden = false;
+    $("fascia-testo").innerHTML = T("La cartella dell'archivio <b>{p}</b> non c'è più (spostata, rinominata o cancellata). Le schede viaggiano con le foto: se l'hai spostata, apri <b>＋ Descrivi foto</b>, scegli la nuova posizione e <b>Imposta come archivio</b>. Non serve rifare le schede.", { p: esc(info.archivio) });
+  } else {      // uscendo dall'archivio dimostrativo la fascia torna quella normale
+    $("fascia-testo").textContent = T("Labellula è un progetto open source italiano, nato per sostenere ctrlalt.museum");
   }
   if (info.riavvio_necessario) {          // il programma è stato aggiornato ma questo server è ancora quello vecchio
     $("fascia-testo").hidden = false;
@@ -231,7 +245,7 @@ async function apri(i) {
   const id = encodeURIComponent(r.id_foto);
   $("pannello").hidden = false;
   $("p-nome").textContent = r.titolo || r.nome;
-  $("p-img").src = `/miniatura?id=${id}&lato=1600`;
+  $("p-img").src = `/miniatura?id=${id}&lato=1280`;
   $("p-img").alt = (r.titolo || r.descrizione || "").slice(0, 200);
   $("p-link").href = `/foto?id=${id}`;
   $("p-simili").hidden = !stato.info.significato;
@@ -254,10 +268,18 @@ async function apri(i) {
       riga("Categoria", s.categoria ? `<button class="chip" data-campo="categoria" data-valore="${esc(s.categoria)}">${esc(s.categoria)}</button>` : "") +
       riga("Persone (dalla descrizione)", vuoto(s.persone_testo) ? "" : esc(s.persone_testo)) +
       riga("Persone riconosciute", persone) +
+      riga("Oggetto (catalogazione)", vuoto(s.oggetto) ? "" : evidenzia(s.oggetto, q)) +
       riga("Aspetti fotografici", esc(s.fotografia)) +
+      riga("Qualità", qualita(s.megapixel, s.nitidezza)) +
       riga("Parole chiave", chips(s.parole_chiave, "q")) +
       (vuoto(s.dubbi) ? "" : `<h3>${T("Dubbi del modello")}</h3><p class="avviso">${esc(s.dubbi)}</p>`) +
-      `<p class="tecnico">${esc(s.id_foto)}<br>${T("Generato con:")} ${esc(s.modello)}</p>`;
+      (s.testo_alternativo ? `<h3>${T("Testo alternativo")} <button type="button" class="link" id="p-copia-alt">${T("copia")}</button></h3><p class="tenue">${esc(s.testo_alternativo)}</p>` : "") +
+      `<p class="tecnico">${esc(s.id_foto)}<br>${T("Generato con:")} ${esc(s.modello)}` +
+      (s.corretta ? `<br>✎ ${T("Corretta a mano")}` : "") + `</p>`;
+    const alt = $("p-copia-alt");
+    if (alt) alt.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(s.testo_alternativo); alt.textContent = T("Copiata ✓"); } catch { /* niente */ }
+    });
   } catch (e) {
     $("p-corpo").innerHTML = `<p>${T("Errore:")} ${esc(e.message)}</p>`;
   }
@@ -307,7 +329,7 @@ async function avviaLavoro() {
   }
   if (!sfoglia.inArchivio || sfoglia.inDemo) {
     const domanda = sfoglia.inDemo
-      ? T("Ora la ricerca mostra l'archivio dimostrativo. Uso \"{p}\" come tuo archivio, così le schede nuove si possono cercare?", { p: sfoglia.percorso })
+      ? T("Ora la ricerca mostra l'archivio dimostrativo. Uso \"{p}\" come tuo archivio, così le schede nuove si possono cercare?\n(Annulla = descrivi soltanto: la ricerca resta sull'archivio dimostrativo)", { p: sfoglia.percorso })
       : T("\"{p}\" non fa parte dell'archivio della ricerca ({a}): le schede verrebbero scritte ma non le troveresti cercando.\nLa uso come archivio? (Annulla = descrivi soltanto)", { p: sfoglia.percorso, a: stato.info.archivio });
     if (confirm(domanda)) {
       try {
@@ -370,8 +392,36 @@ async function seguiLavoro() {
   $("l-barra").hidden = !s.attivo;
   $("l-ferma").hidden = !s.attivo;
   $("l-chiudi").hidden = s.attivo;
+  if (!s.attivo && s.risultato && s.risultato.fatte && fuoriArchivio(s.cartella) &&
+      !(stato.info.rete && stato.info.rete.da_questo_computer === false)) {
+    const avviso = document.createElement("span");
+    avviso.append(" " + (stato.info.in_demo ? T("La ricerca mostra ancora l'archivio dimostrativo.")
+      : T("Queste schede non sono nell'archivio della ricerca.")) + " ");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "principale";
+    b.textContent = T("Usa «{nome}» come archivio", { nome });
+    b.onclick = () => usaComeArchivio(s.cartella);
+    avviso.append(b);
+    $("l-dettaglio").append(avviso);
+  }
   if (s.attivo) { stato.inCorso = true; timerLavoro = setTimeout(seguiLavoro, 2000); }
   else if (stato.inCorso) { stato.inCorso = false; await caricaFiltri(); cerca(true); }   // ricarica una volta a fine lavoro
+}
+function fuoriArchivio(cartella) {
+  if (!cartella) return false;
+  if (stato.info.in_demo) return true;
+  const n = (p) => (p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() + "/";
+  return !n(cartella).startsWith(n(stato.info.archivio));
+}
+async function usaComeArchivio(cartella) {
+  $("l-dettaglio").textContent = T("Imposto l'archivio e ricostruisco l'indice…");
+  try {
+    const r = await invia("/api/archivio", { radice: cartella });
+    stato.info.archivio = r.archivio; stato.info.in_demo = false;
+    $("c-archivio-attuale").textContent = r.archivio;
+    $("lavoro").hidden = true; $("fascia-testo").hidden = false;
+    await caricaFiltri(); applica({});
+  } catch (e) { $("l-dettaglio").textContent = T("Errore:") + " " + e.message; }
 }
 
 // ------------------------------------------------------------------ eventi
@@ -396,8 +446,41 @@ document.addEventListener("click", (e) => {
   const cart = e.target.closest(".cartella[data-percorso]");
   if (cart) apriCartella(cart.dataset.percorso);
 });
-$("ricerca").addEventListener("submit", (e) => { e.preventDefault(); applica(leggiForm()); });
-for (const c of ["modo", "categoria", "anno_da", "anno_a", "persona", "verificare"]) $(c).addEventListener("change", () => applica(leggiForm()));
+$("ricerca").addEventListener("submit", (e) => { e.preventDefault(); $("risposta").hidden = true; applica(leggiForm()); });
+// ------------------------------------------------------------------ domande all'archivio
+async function chiediArchivio() {
+  const q = $("q").value.trim();
+  const box = $("risposta");
+  if (q.length < 4) { $("q").focus(); return; }
+  box.hidden = false;
+  box.innerHTML = `<p class="tenue">${T("Cerco nelle schede e preparo la risposta…")}</p>`;
+  try {
+    const r = await api("/api/chiedi", { q });
+    const testo = esc(r.risposta).replace(/\[(\d{1,2})\]/g, (m, n) => {
+      const f = r.foto.find((x) => x.n === Number(n));
+      return f ? `<button type="button" class="link cita" data-id="${esc(f.id_foto)}" title="${esc(f.titolo || "")}">[${n}]</button>` : m;
+    });
+    box.innerHTML = `<p>${testo.replace(/\n+/g, "</p><p>")}</p>` +
+      (r.foto.length ? `<div class="miniature-citate">${r.foto.map((f) =>
+        `<button type="button" class="cita" data-id="${esc(f.id_foto)}" title="${esc(f.titolo || "")}"><img loading="lazy" alt="${esc(f.titolo || "")}" src="/miniatura?id=${encodeURIComponent(f.id_foto)}"><span>[${f.n}]</span></button>`).join("")}</div>` : "") +
+      `<p class="tecnico">${T("Risposta di {m} basata su {n} schede: controlla sulle foto.", { m: esc(r.modello), n: r.schede_lette || 0 })}</p>`;
+  } catch (e) { box.innerHTML = `<p class="avviso">${T("Errore:")} ${esc(e.message)}</p>`; }
+}
+$("b-chiedi").addEventListener("click", chiediArchivio);
+$("risposta").addEventListener("click", async (e) => {
+  const b = e.target.closest(".cita");
+  if (!b) return;
+  // la foto citata si apre nel pannello: si cerca per cartella e si apre quella giusta
+  const id = b.dataset.id;
+  const cartella = id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : "";
+  applica({ cartella });
+  for (let k = 0; k < 40; k++) {
+    await new Promise((r) => setTimeout(r, 150));
+    const i = stato.risultati.findIndex((x) => x.id_foto === id);
+    if (i >= 0) { apri(i); break; }
+  }
+});
+for (const c of ["modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza", "verificare"]) $(c).addEventListener("change", () => applica(leggiForm()));
 $("altri").addEventListener("click", () => { stato.pagina++; cerca(false); });
 $("chiudi").addEventListener("click", chiudi);
 $("prec").addEventListener("click", () => apri(stato.aperta - 1));
@@ -423,6 +506,59 @@ $("p-copia").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(testo); $("p-copia").textContent = T("Copiata ✓"); }
   catch { $("p-copia").textContent = T("Copia non riuscita"); }
   setTimeout(() => { $("p-copia").textContent = T("Copia scheda"); }, 1500);
+});
+// ------------------------------------------------------------------ correggere una scheda
+const CAMPI_CORREZIONE = [["titolo", "Titolo", 1], ["descrizione", "Descrizione", 6], ["testi", "Testi visibili", 2],
+  ["luogo", "Luogo e periodo", 2], ["occasione", "Occasione", 1], ["categoria", "Categoria", 1],
+  ["parole_chiave", "Parole chiave", 2]];
+function apriCorrezione() {
+  const s = stato.schedaAperta;
+  if (!s) return;
+  const cartelle = (s.cartella || "").split("/").filter(Boolean);
+  const ultima = cartelle.length ? cartelle[cartelle.length - 1] : "";
+  $("p-corpo").innerHTML = `<form id="f-correggi" class="correggi">` +
+    CAMPI_CORREZIONE.map(([c, nome, righe]) => `<label>${T(nome)}` +
+      (righe > 1 ? `<textarea name="${c}" rows="${righe}">${esc(s[c] || "")}</textarea>` : `<input name="${c}" type="text" value="${esc(s[c] || "")}">`) +
+      `</label>`).join("") +
+    (stato.info.rete && stato.info.rete.da_questo_computer && ultima ? `<fieldset class="ricorda"><legend>${T("Facoltativo: insegna a Labellula un nome delle tue cartelle")}</legend>
+      <label>${T("Nome come compare nelle cartelle")}<input name="r-nome" type="text" placeholder="${esc(ultima)}"></label>
+      <label>${T("Cosa significa")}<input name="r-spiegazione" type="text" placeholder="${T("es. casa dei nonni a Varzi")}"></label>
+      <p class="tenue piccolo">${T("Vale per le prossime schede di tutte le cartelle con questo nome.")}</p></fieldset>` : "") +
+    `<div class="p-azioni"><button type="submit" class="principale">${T("Salva")}</button>
+      <button type="button" id="f-annulla">${T("Annulla")}</button><span id="f-esito" class="piccolo"></span></div></form>`;
+  $("f-annulla").addEventListener("click", () => apri(stato.aperta));
+  $("f-correggi").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const campi = {};
+    for (const [c] of CAMPI_CORREZIONE) if ((f.get(c) || "") !== (s[c] || "")) campi[c] = f.get(c);
+    try {
+      if (Object.keys(campi).length) await invia("/api/scheda/correggi", { id: s.id_foto, campi });
+      if (f.get("r-nome") && f.get("r-spiegazione"))
+        await invia("/api/luoghi_noti", { nome: f.get("r-nome"), spiegazione: f.get("r-spiegazione") });
+      Object.assign(stato.risultati[stato.aperta], campi);
+      $("f-esito").textContent = T("Salvata ✓ Aggiorno la ricerca…");
+      // l'indice si ricostruisce in sottofondo: si riapre la scheda quando contiene la correzione
+      for (let k = 0; k < 40 && Object.keys(campi).length; k++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const n = await api("/api/scheda", { id: s.id_foto }).catch(() => null);
+        const norm = (x) => String(x || "").split(/\s+/).join(" ").trim().toLowerCase();
+        if (n && n.corretta && Object.entries(campi).every(([c, v]) => norm(n[c]) === norm(v))) break;
+      }
+      apri(stato.aperta);
+    } catch (err) { $("f-esito").textContent = T("Errore:") + " " + err.message; }
+  });
+}
+$("p-correggi").addEventListener("click", apriCorrezione);
+// ------------------------------------------------------------------ server acceso solo finché serve
+// La pagina dice al server che è aperta; senza pagine (e senza lavori) il server si chiude da solo dopo pochi minuti.
+setInterval(() => { fetch("/api/vivo", { cache: "no-store" }).catch(() => {}); }, 20000);
+$("f-chiudi").addEventListener("click", async () => {
+  if (!confirm(T("Chiudere Labellula? La ricerca non sarà più disponibile finché non la riapri con l'icona."))) return;
+  try {
+    await invia("/api/spegni");
+    document.body.innerHTML = `<main class="chiusa"><h1>Labellula</h1><p>${T("Labellula è chiusa. Per riaprirla usa l'icona sul desktop.")}</p></main>`;
+  } catch (e) { alert(T("Errore:") + " " + e.message); }
 });
 $("b-salva").addEventListener("click", () => {
   const f = stato.filtri;
@@ -545,11 +681,78 @@ $("r-disattiva").addEventListener("click", () => impostaRete(false));
 function apriAiuto() { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); $("a-guida").href = GUIDA; $("d-aiuto").showModal(); }
 $("b-aiuto").addEventListener("click", apriAiuto);
 document.addEventListener("click", (e) => { if (e.target.closest(".apri-aiuto")) apriAiuto(); });
-$("b-crediti").addEventListener("click", () => {
+// Il piede dice dove vanno le foto da descrivere: «nessuna foto lascia la macchina» vale solo con l'Ollama locale.
+function aggiornaPiede(info) {
+  $("piede-privacy").textContent =
+    info.motore === "remoto" ? T("Elaborazione remota attiva: al servizio arriva solo una copia ridotta delle foto, senza metadati, che non viene salvata. Ricerca e schede restano su questo computer.")
+    : info.motore === "openai" ? T("Le foto da descrivere vanno al servizio configurato (copia ridotta, senza metadati). Ricerca e schede restano su questo computer.")
+    : info.ollama_remoto ? T("Le foto da descrivere vanno all'Ollama di un altro computer della tua rete. Ricerca e schede restano su questo computer.")
+    : T("Tutto gira su questo computer: nessuna foto lascia la macchina.");
+}
+// Stato del servizio: ogni GPU (solo il modello della scheda) libera, al lavoro, in pausa o spenta, e la coda.
+function mostraServizio(s) {
+  const el = $("cr-servizio");
+  if (!s || !s.gpu) { el.hidden = !s; if (s === null) el.textContent = T("Stato del servizio non disponibile."); return; }
+  const icona = { "libera": "🟢", "al lavoro": "🟡", "in pausa": "🟠", "spenta": "⚫" };
+  const righe = s.gpu.map((g) => `<li>${icona[g.stato] || "⚪"} <b>${esc(g.gpu)}</b>: ${esc(T(g.stato))}` +
+    (g.motivo ? ` (${esc(T(g.motivo))})` : "") + "</li>").join("");
+  const pronte = s.gpu.filter((g) => g.stato === "libera" || g.stato === "al lavoro").length;
+  const attesa = s.attesa_stimata_s ? " " + T("Attesa stimata: {d}.", { d: durata(s.attesa_stimata_s) }) : "";
+  el.innerHTML = `<b>${T("Stato del servizio")}</b><ul class="servizio">${righe || "<li>" + T("Nessuna GPU collegata in questo momento.") + "</li>"}</ul>` +
+    T("Foto in coda: {n}.", { n: s.in_coda }) + attesa + (pronte ? "" : " " + T("Ora nessuna GPU è disponibile: le foto aspettano che se ne liberi una."));
+  el.hidden = false;
+}
+function mostraRemoto(r) {
+  if ("servizio" in r) mostraServizio(r.servizio);
+  const el = $("cr-stato");
+  el.hidden = false;
+  el.className = "piccolo " + (r.errore ? "esito-ko" : r.attivo ? "esito-ok" : "");
+  $("cr-locale").hidden = !r.attivo;
+  if (r.errore) { el.textContent = "✗ " + r.errore; return; }
+  el.textContent = r.attivo
+    ? "✓ " + T("Elaborazione remota attiva (codice {c}).", { c: r.codice }) + (r.crediti != null ? " " + T("Crediti rimasti: {n}.", { n: r.crediti }) : "") +
+      (r.scade ? " " + T("Valido fino al {d}.", { d: new Date(r.scade + "T12:00").toLocaleDateString(LOCALE) }) : "")
+    : (r.codice ? T("Codice salvato ({c}): ora le foto le descrive Ollama.", { c: r.codice }) : "");
+  if (!el.textContent) el.hidden = true;
+}
+async function usaRemoto(attiva) {
+  $("cr-stato").hidden = false; $("cr-stato").className = "piccolo"; $("cr-stato").textContent = T("Controllo il codice…");
+  try {
+    const r = await invia("/api/remoto", { codice: $("cr-codice").value.trim(), attiva });
+    mostraRemoto(r);
+    if (r.ok) { $("cr-codice").value = ""; stato.info.motore = r.attivo ? "remoto" : "ollama"; aggiornaPiede(stato.info); }
+  } catch (e) { mostraRemoto({ errore: e.message }); }
+}
+$("cr-usa").addEventListener("click", () => usaRemoto(true));
+$("cr-locale").addEventListener("click", () => usaRemoto(false));
+$("cr-codice").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); usaRemoto(true); } });
+$("c-apri-crediti").addEventListener("click", () => $("b-crediti").click());
+// ------------------------------------------------------------------ suggerimenti (vanno al servizio, che apre una issue)
+$("f-suggerimenti").addEventListener("click", async () => {
+  $("s-stato").textContent = ""; $("s-stato").className = "piccolo"; $("s-invia").disabled = false;
+  $("s-codice-riga").hidden = true;
+  $("d-suggerimenti").showModal();
+  $("s-testo").focus();
+  try { const r = await api("/api/remoto"); $("s-codice-riga").hidden = !r.codice || (stato.info.rete && stato.info.rete.da_questo_computer === false); } catch { /* niente */ }
+});
+$("s-invia").addEventListener("click", async () => {
+  const testo = $("s-testo").value.trim();
+  if (testo.length < 5) { $("s-stato").textContent = T("Scrivi almeno qualche parola."); return; }
+  $("s-invia").disabled = true; $("s-stato").className = "piccolo"; $("s-stato").textContent = T("Invio…");
+  try {
+    await invia("/api/suggerimento", { testo, email: $("s-email").value.trim(), lingua: LINGUA,
+      con_codice: !$("s-codice-riga").hidden && $("s-codice").checked });
+    $("s-stato").className = "piccolo esito-ok"; $("s-stato").textContent = "✓ " + T("Grazie! Il suggerimento è arrivato.");
+    $("s-testo").value = "";
+  } catch (e) { $("s-stato").className = "piccolo esito-ko"; $("s-stato").textContent = "✗ " + e.message; $("s-invia").disabled = false; }
+});
+$("b-crediti").addEventListener("click", async () => {
   const a = $("cr-acquista");
   if (stato.info.url_acquisto) { a.href = stato.info.url_acquisto; a.removeAttribute("aria-disabled"); $("cr-nota").textContent = ""; }
-  else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); $("cr-nota").textContent = T("Il servizio è in preparazione: l'acquisto dei codici sarà disponibile sullo shop di ctrlalt.museum."); }
+  else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); $("cr-nota").textContent = T("Per ricevere un codice scrivi a dino@compvter.it."); }
+  $("cr-stato").hidden = true;
   $("d-crediti").showModal();
+  try { mostraRemoto(await api("/api/remoto", { verifica: "1" })); } catch { /* niente */ }
 });
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea") || document.querySelector("dialog[open]")) return;

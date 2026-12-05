@@ -1,0 +1,31 @@
+TITOLO: Computer vintage esposti su scaffali a soppalco
+
+DESCRIZIONE: In una sala interna con pareti grigie e pavimento in legno chiaro, sono disposti su scaffali metallici e piani in legno diversi modelli di computer vintage. Al primo piano, un grande apparecchio bianco simile a una macchina da scrivere Olivetti domina la vista. Sullo sfondo, sei unità complete di computer con monitor, tastiere e periferiche sono montate su mensole a tre livelli. A destra, un grande sistema blu e beige con scritte visibili "COMMERCIAL SYSTEM CS10" e "eMate 300" è posizionato accanto a una struttura con nastri magnetici. La luce è artificiale, diffusa e uniforme, tipica di un ambiente museale o espositivo. L'ambiente è pulito, ordinato e silenzioso, senza persone presenti. I colori dominanti sono il grigio delle pareti, il marrone del legno e i toni beige e neri dei dispositivi. Non si riconosce stagione né meteo poiché l’immagine è interna.
+
+TESTI VISIBILI: COMMERCIAL SYSTEM CS10, eMate 300, iBook
+
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); sala espositiva (dedotto dall'immagine)
+
+OCCASIONE: esposizione di hardware vintage (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: inquadratura orizzontale, messa a fuoco sul primo piano dell’apparecchio bianco, punto di vista frontale da basso verso l’alto, immagine nitida senza difetti evidenti
+
+PAROLE CHIAVE: computer vintage, Commodore PET, monitor CRT, macchina da scrivere Olivetti, sistema CS10, eMate 300, scaffali a soppalco, museo informatico, legno chiaro, grigio, beige, nero
+
+DUBBI: nessuno
+
+---
+File: sala_espositiva_soppalco.jpg
+Cartella: ctrlalt.museum Pavia - sala espositiva
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 1200x798 px (Orizzontale)
+Peso file: 0.16 MB
+Luminosità media: 104.5/255
+Hash percettivo: 802db9c93d72633e
+Nitidezza (indice): 1254.5
+Indizi dalle cartelle: luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

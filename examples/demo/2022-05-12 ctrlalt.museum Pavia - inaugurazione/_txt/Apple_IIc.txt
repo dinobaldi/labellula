@@ -1,20 +1,20 @@
-TITOLO: Apple IIc in esposizione al museo dell’informatica a Pavia
+TITOLO: Apple IIc vintage esposto a un museo di Pavia
 
-DESCRIZIONE: L’immagine mostra un computer Apple IIc vintage, con tastiera integrata e monitor a tubo catodico, posizionato su una scrivania in legno lucido. Il corpo del dispositivo è beige, con il logo Apple colorato sul pannello inferiore del monitor. Sul pannello frontale della tastiera si legge "80/40" e sono visibili alcuni pulsanti funzione. Lo sfondo include altri apparecchi informatici retro, tra cui un altro computer con monitor più grande e un oggetto grigio a sinistra. La stanza ha pareti bianche e pavimento in legno chiaro; la luce è diffusa e uniforme, tipica di un ambiente interno durante il pomeriggio primaverile. Sono presenti almeno due dispositivi informatici visibili, ma non ci sono persone nell'immagine.
+DESCRIZIONE: Un computer Apple IIc beige con tastiera integrata è posizionato su una scrivania in legno lucido. Lo schermo monocromatico è spento ma il logo Apple colorato è visibile sul telaio. Sul pannello superiore della tastiera sono presenti le scritte "80/40" e "reset". In secondo piano, a destra, si intravede parte di un altro computer con monitor nero e cavi. A sinistra, un oggetto bianco e grigio parzialmente visibile. L’ambiente è interno, illuminato da luce naturale proveniente da una finestra fuori campo. I colori dominanti sono il beige del computer, il marrone della scrivania e il bianco delle pareti. Il momento è pomeriggio primaverile (presunto). Nessuna persona è presente.
 
-TESTI VISIBILI: Apple, 80/40, control, esc, shift, fn, [altro testo parzialmente illeggibile]
+TESTI VISIBILI: Apple, 80/40, reset
 
-LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); 12 maggio 2022, ore 14:33 (da EXIF); pomeriggio primaverile (dedotto dall’immagine)
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); 12 maggio 2022, ore 14:33 (da EXIF); pomeriggio primaverile (presunto)
 
-OCCASIONE: inaugurazione del museo dell’informatica ctrlalt.museum (dalla cartella)
+OCCASIONE: inaugurazione di un museo (dalla cartella)
 
 CATEGORIA: hardware-vintage
 
 PERSONE: nessuna
 
-ASPETTI FOTOGRAFICI: scatto frontale con angolo basso e obiettivo grandangolare che crea una curvatura visiva sulle pareti; messa a fuoco su tutta la tastiera; immagine nitida senza difetti evidenti.
+ASPETTI FOTOGRAFICI: inquadratura verticale dal basso, punto di vista leggermente angolato verso l'alto, messa a fuoco sul computer, difetti evidenti: distorsione fiscale dovuta all'obiettivo
 
-PAROLE CHIAVE: Apple IIc, computer vintage, monitor CRT, tastiera integrata, scrivania in legno, museo informatica, Pavia, inaugurazione, beige, interni
+PAROLE CHIAVE: Apple IIc, computer vintage, tastiera integrata, schermo monocromatico, museo, Pavia, legno lucido, beige, pomeriggio, primavera
 
 DUBBI: nessuno
 
@@ -29,4 +29,4 @@ Luminosità media: 108.7/255
 Hash percettivo: 97f0284f48af356a
 Nitidezza (indice): 623.3
 Indizi dalle cartelle: data 12/05/2022 (confermata dall'EXIF); luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
-Generato con: qwen3-vl:8b-instruct (prompt v5.2)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

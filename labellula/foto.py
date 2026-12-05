@@ -217,6 +217,26 @@ def metriche(foto: Path, im: Image.Image) -> dict:
     return out
 
 
+# Classi di risoluzione (megapixel) e di nitidezza (varianza del laplaciano su 512 px: indicativa)
+CLASSI_MP = [("1", 0, 1, "fino a 1 MP"), ("3", 1, 3, "1–3 MP"), ("6", 3, 6, "3–6 MP"), ("10", 6, 10, "6–10 MP"),
+             ("10+", 10, 10_000, "oltre 10 MP")]
+CLASSI_NITIDEZZA = [("sfocata", 0, 120, "sfocata o mossa"), ("poco", 120, 400, "poco nitida"), ("nitida", 400, 1e12, "nitida")]
+
+
+def classe(valore: float | None, classi) -> tuple[str, str] | None:
+    if valore is None:
+        return None
+    return next(((k, nome) for k, da, a, nome in classi if da <= valore < a), None)
+
+
+def qualita(larghezza: int, altezza: int, nitidezza: float | None) -> str:
+    """«12,2 MP (oltre 10 MP), nitida»: per la scheda e per i filtri della pagina."""
+    mp = larghezza * altezza / 1e6
+    r = f"{mp:.1f}".replace(".", ",") + f" MP ({classe(mp, CLASSI_MP)[1]})"
+    n = classe(nitidezza, CLASSI_NITIDEZZA)
+    return r + (f", {n[1]}" if n else "")
+
+
 def copia_ridotta(im: Image.Image, lato_massimo: int, qualita: int = 90) -> bytes:
     """JPEG ridotto e senza metadati: è ciò che viene mandato al modello."""
     piccola = im.copy()

@@ -36,6 +36,7 @@ SEZIONI = {
     "ASPETTI FOTOGRAFICI": "fotografia",
     "PAROLE CHIAVE": "parole_chiave",
     "DUBBI": "dubbi",
+    "OGGETTO": "oggetto",          # solo con il profilo museo
     # schede in inglese, francese, tedesco e spagnolo: intestazioni in inglese
     "TITLE": "titolo",
     "DESCRIPTION": "descrizione",
@@ -47,6 +48,7 @@ SEZIONI = {
     "PHOTOGRAPHIC ASPECTS": "fotografia",
     "KEYWORDS": "parole_chiave",
     "DOUBTS": "dubbi",
+    "OBJECT": "oggetto",
 }
 _RE_SEZIONE = re.compile(r"^\s*(" + "|".join(SEZIONI) + r")\s*:\s*(.*)$", re.I)
 _RE_PIEDE = re.compile(r"^([A-Za-zÀ-ÿ ()]+):\s*(.*)$")
@@ -67,6 +69,7 @@ class Scheda:
     occasione: str = ""       # v5
     fotografia: str = ""      # v5: aspetti fotografici
     dubbi: str = ""           # v5
+    oggetto: str = ""         # v5 con profilo museo: «Definizione: …; Denominazione: …; Costruttore: …»
     piede: dict = field(default_factory=dict)
     avviso: bool = False
 

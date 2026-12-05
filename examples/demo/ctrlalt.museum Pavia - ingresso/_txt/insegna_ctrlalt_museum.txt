@@ -1,0 +1,31 @@
+TITOLO: Insegna del Ctrl+Alt Museum a Pavia
+
+DESCRIZIONE: Un'insegna metallica con un disegno stilizzato di una floppy disk sorridente e la scritta "Ctrl+Alt museum" è appoggiata su un supporto trasparente. Sotto, sono visibili diverse placche di circuito stampato colorate (verde, rosso, verde chiaro). Lo sfondo mostra scaffalature con libri, indicando un ambiente interno, probabilmente un museo o uno spazio espositivo. La luce è uniforme e diffusa, tipica di un interno ben illuminato. Il colore dominante è il grigio metallico dell’insegna, con tocchi di verde e rosso delle placche. L’ambiente appare ordinato e curato, senza persone in vista.
+
+TESTI VISIBILI: Ctrl+Alt museum
+
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); non determinabile per data e ora (sconosciuta)
+
+OCCASIONE: esposizione al Ctrl+Alt Museum (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto interna a distanza ravvicinata, messa a fuoco sull'insegna, inquadratura frontale, immagine nitida senza difetti evidenti
+
+PAROLE CHIAVE: insegna, floppy disk, circuiti stampati, museo, hardware vintage, Pavia, esposizione, metallo, trasparente, verde, rosso
+
+DUBBI: nessuno
+
+---
+File: insegna_ctrlalt_museum.jpg
+Cartella: ctrlalt.museum Pavia - ingresso
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 1500x1794 px (Quadrata)
+Peso file: 0.26 MB
+Luminosità media: 116.2/255
+Hash percettivo: d24af4658f7c051e
+Nitidezza (indice): 633.2
+Indizi dalle cartelle: luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

@@ -52,7 +52,8 @@ LINUX (Ubuntu, Debian, Mint e simili)
    Rispondi alle domande con s o n. Senza scheda video adatta propone solo la ricerca per significato
    (circa 3 GB): va bene anche su un portatile.
 4. Alla fine trovi Labellula nel menu delle applicazioni; si può aprire anche con
-      sh tools/avvia_labellula.sh
+      sh avvia-labellula.sh
+   (dalla cartella di Labellula: se serve, prepara da solo l'ambiente Python e aggiorna le librerie).
 
 
 DOPO L'INSTALLAZIONE

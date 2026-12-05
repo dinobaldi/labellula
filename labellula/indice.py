@@ -22,6 +22,22 @@ from pathlib import Path
 from .ids import id_foto
 from .schede import leggi_file
 
+SCHEMA_VERSIONE = "4"   # cambia quando cambiano le colonne: un indice più vecchio viene ricostruito all'avvio
+
+
+def da_ricostruire(file_indice: Path) -> bool:
+    """True se l'indice manca o è di una versione con colonne diverse (es. aggiornamento 0.2 → 0.3)."""
+    if not file_indice.exists():
+        return True
+    try:
+        con = sqlite3.connect(f"file:{file_indice.as_posix()}?mode=ro", uri=True)
+        r = con.execute("SELECT valore FROM info WHERE chiave = 'schema'").fetchone()
+        con.close()
+        return not r or r[0] != SCHEMA_VERSIONE
+    except sqlite3.Error:
+        return True
+
+
 SCHEMA = """
 CREATE TABLE foto (
     id INTEGER PRIMARY KEY,
@@ -30,19 +46,20 @@ CREATE TABLE foto (
     categoria TEXT, descrizione TEXT, testi TEXT, luogo TEXT,
     persone_testo TEXT, parole_chiave TEXT, persone_riconosciute TEXT,
     modello TEXT, avviso INTEGER,
-    titolo TEXT, occasione TEXT, fotografia TEXT, dubbi TEXT
+    titolo TEXT, occasione TEXT, fotografia TEXT, dubbi TEXT,
+    corretta INTEGER, phash TEXT, nitidezza REAL, megapixel REAL, oggetto TEXT
 );
 CREATE INDEX foto_anno ON foto(anno);
 CREATE INDEX foto_categoria ON foto(categoria);
 CREATE VIRTUAL TABLE fts USING fts5(
     descrizione, testi, luogo, parole_chiave, cartella, persone_riconosciute,
-    titolo, occasione, fotografia,
+    titolo, occasione, fotografia, oggetto,
     content='foto', content_rowid='id',
     tokenize='unicode61 remove_diacritics 2'
 );
 CREATE TABLE info (chiave TEXT PRIMARY KEY, valore TEXT);
 """
-PESI_BM25 = "3.0, 2.0, 1.5, 2.0, 1.0, 2.0, 3.0, 2.0, 1.0"
+PESI_BM25 = "3.0, 2.0, 1.5, 2.0, 1.0, 2.0, 3.0, 2.0, 1.0, 2.5"
 SOGLIA_SIGNIFICATO = 0.45  # similarità minima (bge-m3) per tenere un risultato "per significato"
 DISTACCO_SIGNIFICATO = 0.10  # ...e non più lontano di così dal risultato migliore
 CAMPI_RISULTATO = "id_foto, cartella, nome, anno, data, categoria, descrizione, persone_riconosciute, titolo"
@@ -68,6 +85,26 @@ def persone_per_foto(registro_file: Path | None) -> dict[str, list[str]]:
     for vid, persona in carica(registro_file).assegnati.items():
         out.setdefault(vid.rsplit("#face", 1)[0], set()).add(persona)
     return {k: sorted(v) for k, v in out.items()}
+
+
+def _megapixel(dimensioni: str) -> float | None:
+    """«4032x3024 px (Orizzontale)» → 12.19"""
+    m = re.match(r"\s*(\d+)\s*[x×]\s*(\d+)", dimensioni or "")
+    return round(int(m.group(1)) * int(m.group(2)) / 1e6, 2) if m else None
+
+
+def _numero(s: str) -> float | None:
+    try:
+        return float(s.replace(",", "."))
+    except ValueError:
+        return None
+
+
+def con_derivati(r: dict) -> dict:
+    """Aggiunge i campi calcolati: testo alternativo."""
+    from .modifica import testo_alternativo
+    r["testo_alternativo"] = testo_alternativo(r.get("titolo") or "", r.get("descrizione") or "")
+    return r
 
 
 def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
@@ -97,6 +134,9 @@ def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
             s.descrizione, s.testi, s.luogo, s.persone, s.parole_chiave,
             " | ".join(persone.get(fid, [])), s.modello, int(s.avviso),
             s.titolo, s.occasione, s.fotografia, s.dubbi,
+            int(bool(s.piede.get("Corretta a mano"))), s.piede.get("Hash percettivo", ""),
+            _numero(s.piede.get("Nitidezza (indice)", "")), _megapixel(s.piede.get("Dimensioni", "")),
+            s.oggetto,
         ))
         n_schede += 1
         if n_schede % 2000 == 0:
@@ -104,10 +144,10 @@ def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
     con.executemany(
         "INSERT INTO foto (id_foto, cartella, nome, anno, data, categoria, descrizione, testi, luogo,"
         " persone_testo, parole_chiave, persone_riconosciute, modello, avviso,"
-        " titolo, occasione, fotografia, dubbi)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", righe)
+        " titolo, occasione, fotografia, dubbi, corretta, phash, nitidezza, megapixel, oggetto)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", righe)
     con.execute("INSERT INTO fts(fts) VALUES ('rebuild')")
-    info = {"radice": str(radice), "creato": time.strftime("%Y-%m-%d %H:%M:%S"),
+    info = {"radice": str(radice), "creato": time.strftime("%Y-%m-%d %H:%M:%S"), "schema": SCHEMA_VERSIONE,
             "foto": str(n_foto), "schede": str(n_schede), "volti": "1" if persone else "0"}
     con.executemany("INSERT INTO info VALUES (?,?)", info.items())
     con.commit()
@@ -201,6 +241,8 @@ class Filtri:
     persona: str = ""
     cartella: str = ""          # id della cartella (relativo alla radice): include le sottocartelle
     da_verificare: bool = False  # solo schede con avviso o con dubbi dichiarati dal modello
+    risoluzione: str = ""        # classe di foto.CLASSI_MP: "1", "3", "6", "10", "10+"
+    nitidezza: str = ""          # classe di foto.CLASSI_NITIDEZZA: "sfocata", "poco", "nitida"
 
 
 class Indice:
@@ -249,6 +291,12 @@ class Indice:
         if f.cartella:
             where.append("(foto.cartella = ? OR substr(foto.cartella, 1, ?) = ?)")
             par += [f.cartella, len(f.cartella) + 1, f.cartella + "/"]
+        from .foto import CLASSI_MP, CLASSI_NITIDEZZA
+        for valore, classi, colonna in ((f.risoluzione, CLASSI_MP, "megapixel"), (f.nitidezza, CLASSI_NITIDEZZA, "nitidezza")):
+            c = next((x for x in classi if x[0] == valore), None)
+            if c:
+                where.append(f"foto.{colonna} >= ? AND foto.{colonna} < ?")
+                par += [c[1], c[2]]
         if f.da_verificare:
             where.append("(foto.avviso = 1 OR (coalesce(foto.dubbi, '') != '' "
                          "AND lower(foto.dubbi) NOT LIKE 'nessun%' AND lower(foto.dubbi) NOT LIKE 'non ce ne%'))")
@@ -354,7 +402,7 @@ class Indice:
             blocco = ids[n:n + 500]
             per_id = {x["id_foto"]: dict(x) for x in self._con.execute(
                 f"SELECT * FROM foto WHERE id_foto IN ({','.join('?' * len(blocco))})", blocco)}
-            out += [per_id[i] for i in blocco if i in per_id]
+            out += [con_derivati(per_id[i]) for i in blocco if i in per_id]
         return out
 
     def simili(self, fid: str, semantico, limite: int = 60) -> list[dict]:
@@ -364,4 +412,4 @@ class Indice:
 
     def scheda(self, fid: str) -> dict | None:
         r = self._con.execute("SELECT * FROM foto WHERE id_foto = ?", (fid,)).fetchone()
-        return dict(r) if r else None
+        return con_derivati(dict(r)) if r else None

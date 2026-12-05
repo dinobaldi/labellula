@@ -27,13 +27,18 @@ PREDEFINITI = {
         "nome": "qwen3-vl:8b-instruct",
         "lato_massimo_px": 1344,
         "embedding": "bge-m3",
+        "openai_url": "",            # motore "openai": base dell'API, es. http://192.168.1.29:11434/v1
+        "openai_chiave_env": "",     # nome della variabile d'ambiente con la chiave (se serve)
+        "domande": "",               # modello per «Chiedi» (vuoto = lo stesso che descrive le foto)
     },
-    "descrizione": {"contesto": "", "categorie": None, "percorso_al_remoto": False, "lingua": "it"},
+    "remoto": {"url": "", "codice": ""},   # motore "remoto": elaborazione a crediti
+    "iccd": {},                            # valori fissi delle bozze ICCD (sigla: valore), es. {"NCTR": "03"}
+    "descrizione": {"contesto": "", "categorie": None, "percorso_al_remoto": False, "lingua": "it", "profilo": "generale"},
     "interfaccia": {"lingua": ""},
     "volti": {"attivo": False, "cartella_db": None, "dimensione_minima_px": 80},
     "dati": {"cartella": "dati"},
-    "server": {"indirizzo": "127.0.0.1", "porta": 8765, "password_hash": ""},
-    "servizio": {"url_acquisto": "", "url_donazioni": "https://ctrlalt.museum/ctrlalter/"},
+    "server": {"indirizzo": "127.0.0.1", "porta": 8765, "password_hash": "", "chiusura_automatica_minuti": 3},
+    "servizio": {"url_acquisto": "https://ctrlalt.museum/ctrlalter/", "url_donazioni": "https://ctrlalt.museum/ctrlalter/"},
 }
 
 
@@ -56,7 +61,8 @@ class Config:
     def _percorso(self, valore) -> Path | None:
         if not valore:
             return None
-        p = Path(valore)
+        import os
+        p = Path(os.path.expandvars(os.path.expanduser(str(valore))))    # anche ~ e $XDG_DATA_HOME, %LOCALAPPDATA%
         return p if p.is_absolute() else (self.cartella_base / p)
 
     @property
@@ -117,9 +123,16 @@ def imposta_valore(file: Path, sezione: str, chiave: str, valore) -> bool:
         fine = next((i for i in range(inizio + 1, len(righe)) if re.match(r"^\S", righe[i])), len(righe))
         pos = next((i for i in range(inizio + 1, fine) if re.match(rf"^\s+{re.escape(chiave)}:", righe[i])), None)
         if pos is not None:
-            if righe[pos] == nuova:
+            # il valore vecchio poteva continuare sulle righe sotto (mappa o elenco su più righe): si toglie
+            fine_valore = pos + 1
+            while fine_valore < fine and (righe[fine_valore].strip() == "" or
+                                          len(righe[fine_valore]) - len(righe[fine_valore].lstrip()) > 2):
+                fine_valore += 1
+            while fine_valore > pos + 1 and righe[fine_valore - 1].strip() == "":
+                fine_valore -= 1          # le righe vuote prima della chiave successiva restano
+            if righe[pos] == nuova and fine_valore == pos + 1:
                 return False
-            righe[pos] = nuova
+            righe[pos:fine_valore] = [nuova]
         else:
             righe.insert(inizio + 1, nuova)
     file.with_name(file.name + time.strftime(".bak-%Y%m%d-%H%M%S")).write_text(testo, encoding="utf-8")

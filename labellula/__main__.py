@@ -47,6 +47,8 @@ def cmd_descrivi(cfg, args) -> int:
                 opzioni.radice = None                   # cartella fuori dall'archivio: è lei la radice
         if args.prompt:
             opzioni.versione = args.prompt
+        if args.cartella_schede:                        # es. _txt_gemma: per confrontare i modelli
+            opzioni.cartella_txt = args.cartella_schede
         r = esegui(radice, motore, opzioni, cfg["archivio"]["estensioni"],
                    cfg["archivio"]["salta_cartelle"], cfg.cartella_dati,
                    limite=args.limite, rifai=args.rifai, aggiorna=args.aggiorna)
@@ -190,6 +192,43 @@ def cmd_prova(cfg, args) -> int:
     return 0 if secondi <= 60 else 3
 
 
+def cmd_profilo(cfg, args) -> int:
+    """Profilo delle schede: «museo» (sezione OGGETTO con terminologia catalografica, per l'ICCD) o «generale»."""
+    from .config import imposta_valore
+    attuale = str((cfg.dati.get("descrizione") or {}).get("profilo") or "generale")
+    scelta = (args.indirizzo or "").lower()
+    if scelta not in ("museo", "generale"):
+        print(f"Profilo delle schede: {attuale}. Per cambiare: profilo museo | generale")
+        return 0 if not scelta else 2
+    imposta_valore(cfg.file, "descrizione", "profilo", scelta)
+    print(f"Fatto: profilo «{scelta}»." + (" Le nuove schede avranno la sezione OGGETTO (terminologia catalografica, "
+          "esportazione ICCD PST). Per aggiungerla alle schede già fatte: «＋ Descrivi foto» › «Aggiorna»."
+          if scelta == "museo" else ""))
+    return 0
+
+
+def cmd_cartella_schede(cfg, args) -> int:
+    """Schede in `_txt` (visibile) o in `.txt` (nascosta): aggiorna config.yaml e rinomina le cartelle esistenti."""
+    from .cartella_schede import NOMI, cambia
+    from .config import imposta_valore
+    attuale = cfg["schede"]["cartella_txt"]
+    scelta = (args.indirizzo or "").lower()
+    if scelta not in NOMI:
+        print(f"Le schede sono nelle cartelle «{attuale}» ({'nascoste' if attuale.startswith('.') else 'visibili'}). "
+              "Per cambiare: cartella-schede nascosta | visibile")
+        return 0 if not scelta else 2
+    nuova = NOMI[scelta]
+    if nuova == attuale:
+        print(f"Già così: «{attuale}».")
+        return 0
+    radice = cfg.radice_archivio
+    r = cambia(radice, attuale, nuova) if radice.is_dir() else {"rinominate": 0, "unite": 0, "doppie": 0}
+    imposta_valore(cfg.file, "schede", "cartella_txt", nuova)
+    print(f"Fatto: schede in «{nuova}». In {radice}: {r['rinominate']} cartelle rinominate, {r['unite']} unite"
+          + (f", {r['doppie']} schede lasciate in «{attuale}» perché già presenti" if r["doppie"] else "") + ".")
+    return 0
+
+
 def cmd_usa_ollama(cfg, args) -> int:
     """Collega Labellula all'Ollama di un altro computer della rete (per esempio il PC con la GPU),
     oppure torna a quello locale. Prima prova la connessione, poi scrive config.yaml (con copia .bak)."""
@@ -248,11 +287,11 @@ def cmd_rete(cfg, args) -> int:
 
 
 def cmd_server(cfg, args) -> int:
-    from .indice import Indice
+    from .indice import Indice, da_ricostruire
     from .server import Applicazione, avvia
     file_indice, cache = _percorsi(cfg)
-    if not file_indice.exists():                 # primo avvio: indice (anche vuoto) creato da solo
-        print("Primo avvio: creo l'indice di ricerca…")
+    if da_ricostruire(file_indice):              # primo avvio o indice di una versione precedente
+        print("Creo l'indice di ricerca…" if not file_indice.exists() else "Labellula è stato aggiornato: ricostruisco l'indice di ricerca…")
         cmd_indicizza(cfg)
     semantico = None
     try:
@@ -264,9 +303,73 @@ def cmd_server(cfg, args) -> int:
     except Exception as ex:
         print(f"Ricerca per significato: non disponibile ({ex})")
     app = Applicazione(cfg.radice_archivio, Indice(file_indice), cache, cfg["archivio"]["estensioni"], semantico, cfg)
+    minuti = 0 if args.resta_acceso else float(cfg["server"].get("chiusura_automatica_minuti", 3) or 0)
     avvia(app, cfg["server"]["indirizzo"], int(args.porta or cfg["server"]["porta"]),
-          apri_browser=not args.non_aprire)
+          apri_browser=not args.non_aprire, chiusura_minuti=minuti)
     return 0
+
+
+def cmd_xmp(cfg, args) -> int:
+    from .xmp import scrivi
+    radice = Path(args.cartella) if args.cartella else cfg.radice_archivio
+    lingua = (cfg.dati.get("descrizione") or {}).get("lingua") or "it"
+    scrivi(radice, cfg["schede"]["cartella_txt"], cfg["archivio"]["estensioni"], cfg["archivio"]["salta_cartelle"],
+           sovrascrivi=args.sovrascrivi, lingua=lingua)
+    return 0
+
+
+def cmd_iccd(cfg, args) -> int:
+    from .iccd import esporta
+    radice = Path(args.cartella) if args.cartella else cfg.radice_archivio
+    est = "txt" if args.formato == "testo" else "csv"
+    uscita = Path(args.uscita or f"bozza_iccd_{args.scheda.lower()}.{est}")
+    esporta(radice, uscita, args.scheda, cfg["schede"]["cartella_txt"], cfg["archivio"]["estensioni"],
+            cfg["archivio"]["salta_cartelle"], base=cfg.radice_archivio,
+            fissi=dict(cfg.dati.get("iccd") or {}), formato=args.formato)
+    return 0
+
+
+def cmd_doppioni(cfg, args) -> int:
+    from .doppioni import esporta
+    file_indice, _ = _percorsi(cfg)
+    esporta(file_indice, Path(args.uscita or "doppioni.csv"), args.distanza)
+    return 0
+
+
+def cmd_chiedi(cfg, args) -> int:
+    from .domande import chiedi
+    from .indice import Indice
+    if not args.indirizzo:
+        print('Scrivi la domanda tra virgolette: python -m labellula chiedi "quando siamo stati a Torino?"')
+        return 2
+    file_indice, _ = _percorsi(cfg)
+    semantico = None
+    try:
+        from .semantico import ClientEmbedding, IndiceSemantico
+        semantico = IndiceSemantico(cfg.cartella_dati, ClientEmbedding(cfg["modello"]["ollama_url"], cfg["modello"]["embedding"]))
+    except Exception:
+        pass
+    r = chiedi(args.indirizzo, Indice(file_indice), semantico, cfg)
+    print(r["risposta"])
+    for f in r["foto"]:
+        print(f"  [{f['n']}] {f['id_foto']}  {f['titolo'] or ''}")
+    return 0
+
+
+def cmd_valuta(cfg, args) -> int:
+    from .valuta import prepara, riepilogo
+    azione = args.indirizzo or ""
+    if azione == "prepara":
+        cartelle = [c.strip() for c in (args.schede or cfg["schede"]["cartella_txt"]).split(",") if c.strip()]
+        prepara(cfg.radice_archivio, Path(args.uscita or "valutazione.csv"), cfg["archivio"]["estensioni"],
+                cfg["archivio"]["salta_cartelle"], cartelle, quante=args.quante)
+        return 0
+    if azione == "riepilogo":
+        riepilogo(Path(args.uscita or "valutazione.csv"))
+        return 0
+    print("Uso: python -m labellula valuta prepara [--quante 200] [--schede _txt,_txt_altro] [--uscita file.csv]\n"
+          "     python -m labellula valuta riepilogo [--uscita file.csv]")
+    return 2
 
 
 def main(argv=None) -> int:
@@ -275,11 +378,17 @@ def main(argv=None) -> int:
     except Exception:
         pass
     ap = argparse.ArgumentParser(prog="labellula", description="Catalogazione locale di archivi fotografici")
-    ap.add_argument("comando", choices=["descrivi", "indicizza", "vettori", "server", "verifica", "modelli", "prova", "usa-ollama", "diagnosi", "rete"])
-    ap.add_argument("indirizzo", nargs="?", help="usa-ollama: indirizzo dell'Ollama da usare (es. 192.168.1.20) o «locale»")
+    ap.add_argument("comando", choices=["descrivi", "indicizza", "vettori", "server", "verifica", "modelli", "prova",
+                                        "usa-ollama", "diagnosi", "rete", "xmp", "iccd", "doppioni", "chiedi", "valuta",
+                                        "cartella-schede", "profilo"])
+    ap.add_argument("indirizzo", nargs="?", metavar="argomento",
+                    help="usa-ollama: indirizzo dell'Ollama (es. 192.168.1.20) o «locale»; chiedi: la domanda; "
+                         "valuta: prepara o riepilogo; cartella-schede: nascosta o visibile; profilo: museo o generale")
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--porta", type=int)
     ap.add_argument("--non-aprire", action="store_true", help="non apre il browser")
+    ap.add_argument("--resta-acceso", action="store_true",
+                    help="server: non si chiude da solo quando non ci sono più pagine aperte")
     ap.add_argument("--cartella", help="descrivi: elabora questa cartella invece di archivio.radice")
     ap.add_argument("--limite", type=int, default=0, help="descrivi: al massimo N foto (per le prove)")
     ap.add_argument("--rifai", action="store_true", help="descrivi: riscrive anche le schede già presenti")
@@ -290,7 +399,17 @@ def main(argv=None) -> int:
     ap.add_argument("--configura", action="store_true", help="verifica: scrive motore e modello consigliato in config.yaml")
     ap.add_argument("--solo-ricerca", action="store_true", help="modelli: scarica solo il modello per la ricerca per significato")
     ap.add_argument("--forza", action="store_true", help="modelli: scarica il modello di descrizione anche se il PC non è adatto")
-    ap.add_argument("--prompt", choices=["v4", "v5"], help="descrivi: versione del prompt: v5 (scrive nelle schede «v5.2», è la predefinita) oppure v4")
+    ap.add_argument("--cartella-schede", help="descrivi: scrive le schede in questa sottocartella invece di _txt "
+                                              "(es. _txt_gemma, per confrontare i modelli con «valuta»)")
+    ap.add_argument("--sovrascrivi", action="store_true", help="xmp: riscrive anche gli XMP di Labellula già aggiornati")
+    ap.add_argument("--scheda", choices=["F", "PST", "f", "pst"], default="F", help="iccd: F (fotografia) o PST (oggetti scientifici e tecnologici)")
+    ap.add_argument("--formato", choices=["csv", "testo"], default="csv",
+                    help="iccd: csv (una riga per foto) o testo (schede con paragrafi e sigle, come negli esempi ICCD)")
+    ap.add_argument("--uscita", help="iccd, doppioni, valuta: file CSV da scrivere (o da leggere per valuta riepilogo)")
+    ap.add_argument("--distanza", type=int, default=6, help="doppioni: differenza massima tra le impronte (0-7)")
+    ap.add_argument("--quante", type=int, default=200, help="valuta prepara: quante foto")
+    ap.add_argument("--schede", help="valuta prepara: cartelle di schede da confrontare, separate da virgole")
+    ap.add_argument("--prompt", choices=["v4", "v5"], help="descrivi: versione del prompt: v5 (scrive nelle schede «v5.5», è la predefinita) oppure v4")
     args = ap.parse_args(argv)
     percorso = Path(args.config)
     if not percorso.exists() and percorso.name == "config.yaml":
@@ -321,6 +440,10 @@ def main(argv=None) -> int:
         return cmd_diagnosi(cfg, args)
     if args.comando == "rete":
         return cmd_rete(cfg, args)
+    comandi = {"xmp": cmd_xmp, "iccd": cmd_iccd, "doppioni": cmd_doppioni, "chiedi": cmd_chiedi, "valuta": cmd_valuta,
+               "cartella-schede": cmd_cartella_schede, "profilo": cmd_profilo}
+    if args.comando in comandi:
+        return comandi[args.comando](cfg, args)
     return cmd_server(cfg, args)
 
 

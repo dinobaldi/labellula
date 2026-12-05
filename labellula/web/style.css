@@ -11,6 +11,8 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+ul.servizio { list-style: none; padding-left: 0; margin: 4px 0 6px; }   /* «hidden» vince sempre sui display delle classi */
 body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
        background: var(--sfondo); color: var(--testo); }
 .barra { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center;
@@ -141,4 +143,32 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 90%; }
   .lavoro-testo { flex-basis: 100%; }
   .strumenti { margin-left: 0; }
   .griglia { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
+/* correzione della scheda */
+.correggi label { display: block; margin: 0 0 10px; font-size: .9em; color: var(--tenue); }
+.correggi input, .correggi textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 3px;
+  font: inherit; padding: 7px 10px; border: 1px solid var(--bordo); border-radius: 6px; background: var(--sfondo); color: var(--testo); }
+.correggi textarea { resize: vertical; }
+.correggi .ricorda { border: 1px dashed var(--bordo); border-radius: 8px; padding: 8px 12px; margin: 6px 0 12px; }
+
+/* risposta alle domande sull'archivio */
+.risposta { background: var(--carta); border: 1px solid var(--bordo); border-left: 4px solid var(--accento);
+  border-radius: 8px; padding: 10px 16px; margin: 0 0 12px; }
+.risposta p { margin: 6px 0; line-height: 1.5; }
+.risposta .cita.link { padding: 0 2px; font-size: inherit; }
+.miniature-citate { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.miniature-citate .cita { padding: 0; border: 1px solid var(--bordo); border-radius: 6px; overflow: hidden;
+  background: var(--sfondo); position: relative; cursor: pointer; }
+.miniature-citate img { width: 96px; height: 72px; object-fit: cover; display: block; }
+.miniature-citate span { position: absolute; left: 4px; top: 4px; background: var(--carta); color: var(--testo);
+  font-size: 11px; padding: 0 4px; border-radius: 4px; }
+
+.chiusa { max-width: 520px; margin: 15vh auto; text-align: center; padding: 0 16px; }
+
+/* Pannello della scheda aperto su schermi larghi: la pagina si stringe accanto, invece di finirci sotto
+   (la griglia si ridispone e i pulsanti della barra restano visibili). */
+@media (min-width: 1000px) {
+  body:has(#pannello:not([hidden])) { padding-right: min(560px, 45vw); }
+  .pannello { width: min(560px, 45vw); }
 }

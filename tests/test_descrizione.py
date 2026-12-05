@@ -72,7 +72,7 @@ class TestDescrizione(unittest.TestCase):
         s = leggi_file(file_scheda(self.foto, "_txt"))
         self.assertEqual(s.categoria, "hardware-vintage")
         self.assertEqual(s.data_iso, "2022-05-12")          # dal nome del file
-        self.assertIn("finto:1 (prompt v5.2)", s.modello)
+        self.assertIn("finto:1 (prompt v5.5)", s.modello)
         self.assertIn("data 2022", s.piede.get("Indizi dalle cartelle", ""))
         self.assertIn("lat 45.18", s.piede.get("Luogo GPS", ""))
 
@@ -121,7 +121,7 @@ class TestDescrizione(unittest.TestCase):
         self._esegui(m)                                      # scheda v5.x
         self.assertEqual(self._esegui(m, aggiorna=True)["fatte"], 0)
         dest = file_scheda(self.foto, "_txt")
-        dest.write_text(dest.read_text(encoding="utf-8").replace("(prompt v5.2)", "(prompt v4)"), encoding="utf-8")
+        dest.write_text(dest.read_text(encoding="utf-8").replace("(prompt v5.5)", "(prompt v4)"), encoding="utf-8")
         self.assertEqual(self._esegui(m, aggiorna=True)["fatte"], 1)   # scheda v4: va rifatta
 
     def test_stagione_momento(self):
@@ -156,3 +156,30 @@ class TestDescrizione(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSenzaCartelle(unittest.TestCase):
+    def test_prompt_senza_cartelle(self):
+        from labellula.descrizione import _prompt_v5, NESSUNA_CARTELLA
+        from labellula.foto import InfoFoto
+        info = InfoFoto(metriche={"formato": "Orizzontale", "larghezza": 4000, "altezza": 3000})
+        p = _prompt_v5(info, "", ["altro"], con_percorso=False)
+        self.assertIn(NESSUNA_CARTELLA, p)
+        self.assertIn("Formato della foto: orizzontale (4000×3000 px)", p)
+        self.assertNotIn("prova a dedurla dalla cartella", p)
+        self.assertNotIn("casa del fotografo", p)
+        self.assertIn("Image format: landscape", _prompt_v5(info, "", ["other"], con_percorso=False, lingua="en"))
+
+    def test_ripulisci_cartelle_inventate(self):
+        from labellula.descrizione import ripulisci
+        t = "PERSONE: due adulti. Le cartelle citano: Nome Cognome\nDUBBI: nessuno"
+        self.assertEqual(ripulisci(t, senza_cartelle=True), "PERSONE: due adulti.\nDUBBI: nessuno")
+        self.assertIn("Le cartelle citano: Nome Cognome", ripulisci(t))
+
+    def test_non_determinabile_senza_fonte(self):
+        from labellula.descrizione import ripulisci
+        t = ("LUOGO E PERIODO: Pavia (dalla cartella); data e ora non determinabili (dalla cartella)\n"
+             "OCCASIONE: non determinabile (dedotto dall'immagine)\nPLACE AND DATE: not determinable (from the folder)")
+        self.assertEqual(ripulisci(t), "LUOGO E PERIODO: Pavia (dalla cartella); data e ora non determinabili\n"
+                                        "OCCASIONE: non determinabile\nPLACE AND DATE: not determinable")
+

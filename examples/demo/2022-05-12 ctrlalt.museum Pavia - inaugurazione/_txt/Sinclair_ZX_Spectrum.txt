@@ -1,20 +1,20 @@
-TITOLO: Sinclair ZX Spectrum esposto al museo dell’informatica a Pavia
+TITOLO: Sinclair ZX Spectrum esposto a un evento museale a Pavia
 
-DESCRIZIONE: L’immagine mostra un computer vintage Sinclair ZX Spectrum con tastiera colorata e pulsanti funzione visibili. Il dispositivo è posizionato su una superficie di legno, con sfondo che include un muro di mattoni rossi, altri oggetti informatici e materiali promozionali del museo. La luce è diffusa, tipica di un ambiente interno durante il pomeriggio primaverile. I colori dominanti sono nero per la struttura del computer e i vari toni dei tasti (verde, giallo, bianco, ecc.). Sono presenti diversi elementi grafici sullo sfondo, tra cui cartelli e pubblicità relative all'evento. L’azione in corso è quella di esposizione museale.
+DESCRIZIONE: In primo piano c’è un computer vintage Sinclair ZX Spectrum con tastiera curva e pulsanti colorati, alcuni etichettati con funzioni specifiche come “MOVE”, “RETURN” o “GRAPHICS”. Sul retro del dispositivo è visibile la scritta “Sinclair” e “ZX Spectrum”. Lo sfondo mostra una parete in mattoni rossi e altri oggetti tecnologici, tra cui un altro computer sul tavolo. La luce è diffusa, tipica di un ambiente interno durante il pomeriggio primaverile. L’ambiente sembra essere un museo o una sala espositiva dedicata ai computer storici. I colori dominanti sono nero, grigio e i toni dei pulsanti (verde, giallo, bianco). Sono presenti almeno due dispositivi informatici visibili. Nessuna persona è riconoscibile nell'immagine.
 
-TESTI VISIBILI: Sinclair, ZX Spectrum, MAGENTA, GREEN, CYAN, YELLOW, WHITE, BLACK, DELETE, GRAPHICS, CLOSE, MOVE, ERASE, POINT, CAT, FORMAT, INT, RND, STR$, CHR$, CODE, PEEK, TAB, COS, TAN, SIN, Q, W, E, R, T, Y, U, I, O, P, PLOT, DRAW, REM, RUN, VERIFY, MERGE, RAND, RETURN, DATA, RESTORE, NEW, SAVE, DIM, STEP, F, G, H, J, K, L, M, N, B, V, C, X, Z, CAPS SHIFT, COPY, CLEAR, CONT, PAPER, FLASH, BORDER, BRIGH, LIST, BIN, IN KEY $, VAL, LEN, USR, INPUT, POKE, PRINT, BREAK SPACE, ENTER, LOAD, SCREENS, ATTR
+TESTI VISIBILI: Sinclair, ZX Spectrum, MAGENTA, GREEN, CYAN, YELLOW, WHITE, BLACK, DELETE, GRAPHICS, CLOSE #, MOVE, ERASE, POINT, CAT, FORMAT, INT, RND, STR $, CHR $, CODE, PEEK, TAB, COS, TAN, Q, W, E, R, T, Y, U, I, O, P, PLOT, DRAW, REM, RUN, VERIFY, MERGE, ABS, SQRT, VAL, LEN, USR, ENTER, RESTORE, DATA, SGN, NEW, SAVE, DIM, FOR, THEN, GOTO, CIRCLE, IN KEY $, PI, BREAK SPACE, CAPS SHIFT, Z, X, C, V, B, N, M, PAUSE, INVERSE, LPRINT, LIST, BIN, NEXT, OVER, CONT, FLASH, CLS, COPY, CLEAR, PAPER
 
-LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia (dalla cartella); 12 maggio 2022, pomeriggio (da EXIF)
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); 12 maggio 2022, pomeriggio (da EXIF)
 
-OCCASIONE: inaugurazione del museo dell’informatica ctrlalt.museum (dalla cartella)
+OCCASIONE: inaugurazione di un evento museale (dalla cartella)
 
 CATEGORIA: hardware-vintage
 
 PERSONE: nessuna
 
-ASPETTI FOTOGRAFICI: scatto in primo piano con angolatura leggermente inclinata; messa a fuoco sul computer; immagine nitida senza difetti evidenti.
+ASPETTI FOTOGRAFICI: inquadratura ravvicinata del computer con angolo leggermente inclinato; messa a fuoco sulle scritte e sui pulsanti; immagine nitida senza difetti evidenti.
 
-PAROLE CHIAVE: Sinclair ZX Spectrum, tastiera colorata, museo informatico, Pavia, inaugurazione, muro mattoni, oggetti vintage, legno, primavera, pomeriggio
+PAROLE CHIAVE: Sinclair ZX Spectrum, computer vintage, tastiera colorata, museo, Pavia, esposizione, primavera, pomeriggio, nero, grigio, verde, giallo, bianco
 
 DUBBI: nessuno
 
@@ -29,4 +29,4 @@ Luminosità media: 131.9/255
 Hash percettivo: b389d6fdc04acb30
 Nitidezza (indice): 500.4
 Indizi dalle cartelle: data 12/05/2022 (confermata dall'EXIF); luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
-Generato con: qwen3-vl:8b-instruct (prompt v5.2)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

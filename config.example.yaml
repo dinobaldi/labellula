@@ -18,19 +18,42 @@ schede:
   cartella_volti: "_faces"
 
 modello:
-  # Motore di descrizione: per ora "ollama" (locale)
+  # Chi descrive le foto:
+  #   "ollama"  Ollama su questo PC o su un altro della rete (ollama_url)
+  #   "openai"  qualsiasi servizio compatibile con l'API OpenAI (openai_url): vLLM, LM Studio, oai-gateway...
+  #   "remoto"  elaborazione remota a crediti di Labellula (sezione remoto, sotto)
   motore: "ollama"
   ollama_url: "http://localhost:11434"
   nome: "qwen3-vl:8b-instruct"
   lato_massimo_px: 1344
   # Modello locale per la ricerca per significato (ollama pull bge-m3)
   embedding: "bge-m3"
+  # Solo per motore "openai": base dell'API e, se serve, il NOME della variabile d'ambiente con la chiave
+  # (la chiave non si scrive qui). Esempio: openai_url: "http://192.168.1.29:11434/v1"
+  openai_url: ""
+  openai_chiave_env: ""
+  # Modello per le domande all'archivio («Chiedi»): vuoto = lo stesso che descrive le foto.
+  # Un modello solo testo più grande risponde meglio, per esempio "qwen2.5:14b".
+  domande: ""
+
+remoto:
+  # Elaborazione remota a crediti (sperimentale): il codice è un omaggio per chi dona a ctrlalt.museum
+  # con causale «Labellula», al posto dei vantaggi ConTRoLALTer (ctrlalt.museum/ctrlalter/, poi conferma a
+  # dino@compvter.it). Vale 365 giorni.
+  # Al servizio arriva solo una copia ridotta senza metadati, che non viene salvata.
+  url: ""
+  codice: ""
 
 descrizione:
   # Lingua delle schede: it, en, fr, de, es (si cambia anche dal menu della lingua nella pagina)
   lingua: "it"
   # Versione del prompt: "v5" (titolo, fonti, occasione, aspetti fotografici, dubbi) o "v4" (precedente)
   prompt: "v5"
+  # Profilo: "generale" (archivi di famiglia, aziende, fotografi) o "museo" (musei, archivi, collezioni):
+  # con "museo" ogni scheda ha anche la sezione OGGETTO con la terminologia della catalogazione
+  # (definizione, denominazione, costruttore, materia, tecnica, datazione con il criterio), usata
+  # dall'esportazione ICCD PST (vedi la guida, capitolo 13). Si cambia con: python -m labellula profilo museo
+  profilo: "generale"
   # Contesto per il modello: chi scatta e cosa fotografa di solito (aiuta a riconoscere i soggetti).
   # Lascialo vuoto se non vuoi dare indicazioni. Attenzione: il modello tende a "vedere" ciò che gli dici.
   contesto: ""
@@ -55,10 +78,13 @@ server:
   # La password è salvata in password_hash solo come impronta (PBKDF2), mai in chiaro.
   indirizzo: "127.0.0.1"
   porta: 8765
+  # Senza pagine di Labellula aperte (e senza lavori in corso) il server si chiude da solo dopo questi minuti;
+  # 0 = resta sempre acceso. Con l'accesso da telefono e tablet attivo resta sempre acceso.
+  chiusura_automatica_minuti: 3
 
 servizio:
   # Pulsante "Crediti" dell'interfaccia: pagina dove acquistare i codici per il servizio di labellizzazione
-  url_acquisto: ""
+  url_acquisto: "https://ctrlalt.museum/ctrlalter/"
   # Pulsante "Sostieni il museo"
   url_donazioni: "https://ctrlalt.museum/ctrlalter/"
 
@@ -69,3 +95,22 @@ volti:
   # Database vettoriale e cache dei ritagli (meglio su SSD), per il futuro modulo volti
   cartella_db: ""
   dimensione_minima_px: 80
+
+iccd:
+  # Bozze di schede ICCD (python -m labellula iccd --scheda F|PST): i valori uguali per tutte le schede del tuo
+  # ente, con le sigle della normativa ICCD 4.00. Lascia vuoto quello che non sai: resterà «da completare».
+  # NCTR: "03"                  # codice Regione (ISTAT)
+  # ESC: ""                     # ente schedatore (codice ICCD)
+  # ECP: ""                     # ente competente per tutela (codice ICCD)
+  # AMB: ""                     # ambito di tutela MiC (vocabolario chiuso)
+  # PVCS: "Italia"              # dove si trova il bene: Stato, Regione, Provincia, Comune
+  # PVCR: "Lombardia"
+  # PVCP: "PV"
+  # PVCC: "Pavia"
+  # LDCT: "museo"               # tipologia contenitore fisico
+  # LDCN: "ctrlalt.museum"      # denominazione contenitore fisico
+  # AUTN: ""                    # scheda F: autore della fotografia (cognome, nome)
+  # CMPN: ""                    # responsabile ricerca e redazione (cognome, nome)
+  # FUR: ""                     # funzionario responsabile
+  # ADSP: "1"                   # profilo di accesso
+  # ADSM: "scheda contenente dati liberamente accessibili"

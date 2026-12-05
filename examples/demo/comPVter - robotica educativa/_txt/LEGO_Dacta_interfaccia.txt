@@ -1,0 +1,30 @@
+TITOLO: Interfaccia LEGO Dacta per computer vintage
+
+DESCRIZIONE: Sulla superficie di un tavolo in legno sono disposti componenti di un sistema educativo retro. In primo piano c’è una scheda verde con chip e connettori, collegata da un cavo a strisce bianche ad un dispositivo nero rettangolare che sembra un pannello di controllo con tasti etichettati da 0 a 7 e un pulsante rosso. Accanto ci sono due floppy disk grigi con etichette "Operating Disk" e "Master Disk", entrambi contrassegnati con il numero 6 e i loghi "dacta" e "LEGO TOYS". Un alimentatore nero con la scritta "DVE" è avvolto in un cavo nero. L'ambiente è interno, illuminato da luce artificiale diffusa, probabilmente durante il giorno. I colori dominanti sono il marrone del legno, il nero degli oggetti elettronici, il grigio dei floppy e il verde della scheda. Non si vede alcuna persona.
+
+TESTI VISIBILI: 9767, Operating Disk, Master Disk, dacta, LEGO TOYS, DVE, [scritte parziali su etichette]
+
+LUOGO E PERIODO: non determinabile
+
+OCCASIONE: esposizione o restauro di hardware educativo (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto statica a vista ravvicinata, messa a fuoco sui componenti, inquadratura frontale, buona qualità senza difetti evidenti
+
+PAROLE CHIAVE: interfaccia LEGO, Dacta, floppy disk, computer vintage, pannello di controllo, alimentatore, tavolo in legno, hardware educativo, colore nero, colore verde, colore grigio
+
+DUBBI: nessuno
+
+---
+File: LEGO_Dacta_interfaccia.jpg
+Cartella: comPVter - robotica educativa
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 877x836 px (Quadrata)
+Peso file: 0.16 MB
+Luminosità media: 108.0/255
+Hash percettivo: f4340477c72c3b5a
+Nitidezza (indice): 1847.4
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

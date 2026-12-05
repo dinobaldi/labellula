@@ -1,0 +1,12 @@
+# Da integrare nel blocco esistente di mqtt.baldisrl.com (Node-RED resta com'è):
+mqtt.baldisrl.com {
+	handle_path /labellula/* {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy labellula-relay:8790
+	}
+	handle {
+		reverse_proxy nodered:1880
+	}
+}

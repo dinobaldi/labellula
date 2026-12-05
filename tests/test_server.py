@@ -124,6 +124,43 @@ class TestServer(unittest.TestCase):
             self.assertEqual(self.chiama("/api/conta?percorso=" + urllib.request.quote(str(self.fuori)))[0], 403)
 
 
+    def test_chiudi_labellula(self):
+        chiamate = []
+        self.app.spegni = lambda: chiamate.append(1)
+        with self.dalla_rete():
+            self.assertEqual(self.chiama("/api/spegni", {})[0], 403)
+        self.assertEqual(self.chiama("/api/spegni", {})[0], 200)
+        threading.Event().wait(1)
+        self.assertEqual(chiamate, [1])
+
+    def test_la_pagina_aperta_tiene_acceso_il_server(self):
+        self.app.ultimo_contatto = 0
+        self.assertEqual(self.chiama("/api/vivo")[0], 200)
+        self.assertGreater(self.app.ultimo_contatto, 0)
+
+
+class TestChiusuraAutomatica(unittest.TestCase):
+    def test_quando_si_chiude(self):
+        import time
+        from labellula.server import sorveglia_chiusura
+
+        class App:
+            ascolto = "127.0.0.1"
+            lavori = None
+            ultimo_contatto = time.time() - 600
+        a = App()
+        self.assertTrue(sorveglia_chiusura(a, 3))
+        self.assertFalse(sorveglia_chiusura(a, 0))                 # 0 = sempre acceso
+        a.ultimo_contatto = time.time()
+        self.assertFalse(sorveglia_chiusura(a, 3))                 # pagina aperta da poco
+        a.ultimo_contatto = time.time() - 600
+        a.ascolto = "0.0.0.0"
+        self.assertFalse(sorveglia_chiusura(a, 3))                 # telefono e tablet: resta acceso
+        a.ascolto = "127.0.0.1"
+        a.lavori = mock.Mock(stato=lambda: {"attivo": True})
+        self.assertFalse(sorveglia_chiusura(a, 3))                 # lavoro in corso
+
+
 class TestAggiornamentoIndice(unittest.TestCase):
     def test_ricerche_durante_la_sostituzione_dell_indice(self):
         """Le ricerche in corso finiscono prima che l'indice venga chiuso e sostituito."""

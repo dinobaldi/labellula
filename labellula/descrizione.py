@@ -16,21 +16,24 @@ from typing import Callable
 
 from . import foto as F
 from .indice import trova_foto
+from .modifica import corretta_a_mano
 from .motori import Risposta
 
 VERSIONE_PROMPT = "v5"   # predefinita; "v4" resta per confronto e compatibilità
 # Etichetta scritta nelle schede: cambia a ogni modifica del testo del prompt, così si sa sempre cosa ha generato cosa
-ETICHETTE = {"v4": "v4", "v5": "v5.2"}
+ETICHETTE = {"v4": "v4", "v5": "v5.5"}   # v5.3: senza cartelle niente «(dalla cartella)»; v5.4: EXIF non ripetuti, luce non inventata; v5.5: «non determinabile» senza fonte
 
 
 LINGUE = {"it": "italiano", "en": "English", "fr": "français", "de": "Deutsch", "es": "español"}
 NOMI_IN_INGLESE = {"it": "Italian", "en": "English", "fr": "French", "de": "German", "es": "Spanish"}
 
 
-def etichetta(versione: str, lingua: str = "it") -> str:
-    """'v5.2' per l'italiano, 'v5.2-en' ecc. per le altre lingue: cambiare lingua = schede da aggiornare."""
+def etichetta(versione: str, lingua: str = "it", profilo: str = "") -> str:
+    """'v5.5' per l'italiano, 'v5.5-en' per le altre lingue, '+museo' con il profilo museale:
+    cambiare lingua o profilo = schede da aggiornare."""
     e = ETICHETTE.get(versione, versione)
-    return e if lingua in ("", "it") or versione == "v4" else f"{e}-{lingua}"
+    e = e if lingua in ("", "it") or versione == "v4" else f"{e}-{lingua}"
+    return e + ("+museo" if profilo == "museo" and versione != "v4" else "")
 
 CATEGORIE_PREDEFINITE = [
     "lavoro", "hardware-vintage", "famiglia-e-amici", "viaggi-e-vacanze",
@@ -78,29 +81,31 @@ Come usarle:
 - Il profilo del fotografo dice cosa fotografa DI SOLITO: non usarlo per decidere cosa c'è in QUESTA foto.
 - Se l'immagine contraddice le informazioni (per esempio la cartella dice "mare" ma vedi montagne), fidati dell'immagine e segnalalo in DUBBI.
 - Se le informazioni danno un luogo, anche solo presunto, scrivilo in LUOGO E PERIODO: non scrivere "non determinabile" per il fatto che non lo vedi nell'immagine.
-- Se il luogo preciso non è noto ma le cartelle o l'immagine indicano il tipo di luogo (casa, giardino, museo, palestra, aeroporto, cucina...), scrivi il tipo di luogo con la fonte, per esempio "casa del fotografo (dalla cartella)", invece di "non determinabile".
+- Se il luogo preciso non è noto ma le cartelle o l'immagine indicano il tipo di luogo (casa, giardino, museo, palestra, aeroporto, cucina...), scrivi il tipo di luogo con la fonte, per esempio "soggiorno di un'abitazione (dedotto dall'immagine)", invece di "non determinabile".
 - Scrivi "confermato" solo se qui sopra c'è scritto "confermato". Non dire mai che il GPS conferma qualcosa se il GPS non è indicato.
 
-Rispondi con testo semplice, senza markdown e senza asterischi, con queste dieci sezioni nell'ordine, ognuna che inizia con il nome della sezione seguito da due punti:
+Rispondi con testo semplice, senza markdown e senza asterischi, con queste {quante} sezioni nell'ordine, ognuna che inizia con il nome della sezione seguito da due punti:
 TITOLO: una riga di al massimo 12 parole: soggetto principale e, se noti, occasione e luogo. Esempio: "Commodore PET 2001 in esposizione a una mostra di computer storici".
 DESCRIZIONE: da 4 a 8 frasi. Prima il soggetto principale, poi gli altri elementi dal primo piano allo sfondo, l'ambiente (interno o esterno, tipo di luogo), i colori dominanti, la luce, il momento della giornata e la stagione se riconoscibili, il meteo, l'azione in corso. Dai numeri quando puoi (quanti oggetti, quante persone). Nomina gli oggetti con il termine più preciso che sei sicuro di conoscere ("macchina da scrivere Olivetti" invece di "oggetto", "Vespa" solo se è chiaramente una Vespa).
 TESTI VISIBILI: trascrivi fedelmente, separati da virgole, scritte, insegne, marche, modelli, cartelli di musei ed etichette realmente leggibili. Non trascrivere le sigle minuscole dei componenti elettronici (R12, C3). Se una scritta è leggibile solo in parte, scrivi la parte certa e "[...]". Se non ce ne sono: "nessuno".
-LUOGO E PERIODO: dove e quando (data e ora esatte se note, più il momento della giornata), con la fonte tra parentesi per ogni informazione: (dalla cartella), (dalla cartella, confermato dal GPS), (dal GPS), (da EXIF), (dal nome del file), (dedotto dall'immagine). Esempio: "Torino, Piemonte (dalla cartella, confermato dal GPS); 4 febbraio 2024, mattina (da EXIF); palazzetto dello sport (dedotto dall'immagine)". Se niente è determinabile: "non determinabile".
+LUOGO E PERIODO: dove e quando (data e ora esatte se note, più il momento della giornata), con la fonte tra parentesi per ogni informazione: (dalla cartella), (dalla cartella, confermato dal GPS), (dal GPS), (da EXIF), (dal nome del file), (dedotto dall'immagine). Esempio: "Torino, Piemonte (dalla cartella, confermato dal GPS); 4 febbraio 2024, mattina (da EXIF); palazzetto dello sport (dedotto dall'immagine)". Se niente è determinabile: "non determinabile". Ciò che non è determinabile non ha fonte: scrivi solo "non determinabile", mai "non determinabile (dalla cartella)".
 OCCASIONE: l'evento o l'attività (gara, compleanno, vacanza, visita a un museo, lavoro, restauro, esperimento...), con la fonte tra parentesi. Se non si capisce: "non determinabile".
 CATEGORIA: una sola etichetta di questo elenco, scritta esattamente così: {categorie}
 PERSONE: "nessuna" se non ci sono persone. Altrimenti: quante sono, età approssimativa (bambino, ragazzo, adulto, anziano), cosa fanno, abbigliamento (divise, maglie di squadre o di eventi), se i volti sono ben visibili. Non riconoscere nessuno dal volto e non attribuire nomi a persone specifiche. Se le cartelle contengono nomi propri di persona, aggiungi alla fine "Le cartelle citano: ..." (es. "Le cartelle citano: Anna"); se non ne contengono non aggiungere niente.
-ASPETTI FOTOGRAFICI: tipo di scatto (ritratto, panorama, macro, foto da drone, notturna, lunga esposizione, controluce, scansione di una stampa o di un documento, foto di uno schermo...), inquadratura e punto di vista, messa a fuoco, difetti evidenti (mossa, sfocata, sovraesposta, sottoesposta).
+ASPETTI FOTOGRAFICI: tipo di scatto (ritratto, panorama, macro, foto da drone, notturna, lunga esposizione, controluce, scansione di una stampa o di un documento, foto di uno schermo...), inquadratura e punto di vista, messa a fuoco, difetti evidenti (mossa, sfocata, sovraesposta, sottoesposta). Non ripetere fotocamera, obiettivo, focale, diaframma, tempi e ISO: sono già nella scheda (e con obiettivi manuali i dati EXIF possono essere sbagliati).
 PAROLE CHIAVE: da 10 a 20 parole chiave separate da virgole: oggetti, marche e modelli, luogo, occasione, ambiente, colori principali. Comprendi il luogo e l'occasione delle cartelle se coerenti con l'immagine. Niente parole generiche come "fotografia", "immagine" o "archivio".
-DUBBI: cosa non è sicuro o è in contrasto (immagine contro cartella, scritte poco leggibili, modello incerto). Se non ce ne sono: "nessuno".
+{oggetto}DUBBI: cosa non è sicuro o è in contrasto (immagine contro cartella, scritte poco leggibili, modello incerto). Se non ce ne sono: "nessuno".
 
 Regole:
 - Descrivi solo ciò che vedi o che le informazioni dichiarano, sempre con la fonte. Mai inventare.
 - Scrivi tutto in italiano, anche i nomi degli animali e degli oggetti comuni (volpe, non fox).
 - Non indovinare marche o modelli che non sono scritti o inequivocabili: scrivi "probabilmente" o descrivi la forma.
+- Non dare nomi propri di luoghi (paese, chiesa, monte, edificio) solo perché l'immagine somiglia a un posto: scrivili solo se sono leggibili nella foto, se vengono dal GPS o dalle cartelle, o se il luogo è famosissimo e inconfondibile (Colosseo, Torre Eiffel). Altrimenti descrivi il tipo di luogo, per esempio "chiesa romanica con campanile in pietra in una valle alpina".
 - Hardware e oggetti vintage: marca, modello esatto se leggibile, periferiche, stato di conservazione; specifica se sembra in restauro (smontato, cavi a vista, banco da laboratorio) o in esposizione (museo, fiera, evento pubblico).
 - Veicoli, carrelli elevatori e macchinari: marca, modello, tipo, colore, targhe o targhette leggibili.
 - Animali, insetti e piante: il nome comune e, se sicuro, la famiglia o l'ordine; l'ambiente.
-- Astronomia: soggetto (Luna, pianeta, nebulosa, galassia, via lattea, scie di stelle) e i dati in sovrimpressione se leggibili.
+- Astronomia: soggetto (Luna, pianeta, nebulosa, galassia, via lattea, scie di stelle) e i dati in sovrimpressione se leggibili. La luce di Luna, Sole, pianeti e stelle è naturale: non parlare di illuminazione artificiale.
+- Luce: descrivi il tipo di luce (naturale, artificiale, flash) solo se si riconosce dall'immagine; se non si capisce, non dirlo.
 - Documenti, libri e schermi: titolo, autore o editore se leggibili, lingua, tipo di documento. Non trascrivere dati personali come indirizzi, codici fiscali o numeri di documenti: scrivi "[dato personale]"."""
 
 PROMPT_V5_EN = """You are an expert photo archivist. Write the catalogue record of this image in {lingua}: precise, rich in verifiable details, useful to find it again among tens of thousands of photos.
@@ -113,29 +118,31 @@ How to use it:
 - The photographer's profile says what they USUALLY photograph: do not use it to decide what is in THIS photo.
 - If the image contradicts the information (for example the folder says "sea" but you see mountains), trust the image and say so in DOUBTS.
 - If the information gives a place, even only presumed, write it in PLACE AND DATE: do not write "not determinable" just because you do not see it in the image.
-- If the exact place is unknown but the folders or the image show the kind of place (home, garden, museum, gym, airport, kitchen...), write the kind of place with its source, for example "photographer's home (from the folder)".
+- If the exact place is unknown but the folders or the image show the kind of place (home, garden, museum, gym, airport, kitchen...), write the kind of place with its source, for example "living room of a home (inferred from the image)".
 - Write "confirmed" only if it says so above. Never say that GPS confirms something if no GPS is given.
 
-Answer in plain text, no markdown and no asterisks, with these ten sections in this order. Keep the section names in English exactly as written; write the content in {lingua}:
+Answer in plain text, no markdown and no asterisks, with these {quante} sections in this order. Keep the section names in English exactly as written; write the content in {lingua}:
 TITLE: one line of at most 12 words: main subject and, if known, occasion and place.
 DESCRIPTION: 4 to 8 sentences. First the main subject, then the other elements from foreground to background, the setting (indoors or outdoors, kind of place), dominant colours, light, time of day and season if recognisable, weather, the action taking place. Give numbers when you can. Name objects with the most precise term you are sure of.
 VISIBLE TEXT: faithfully transcribe, separated by commas, the writings, signs, brands, models, museum labels and tags that are really legible. Do not transcribe the tiny codes of electronic components. If a writing is only partly legible, write the certain part and "[...]". If there is none: the word for "none" in {lingua}.
-PLACE AND DATE: where and when (exact date and time if known, plus the time of day), with the source in brackets for each piece of information: (from the folder), (from the folder, confirmed by GPS), (from GPS), (from EXIF), (from the file name), (deduced from the image) – translated into {lingua}. If nothing can be determined, say so in {lingua}.
+PLACE AND DATE: where and when (exact date and time if known, plus the time of day), with the source in brackets for each piece of information: (from the folder), (from the folder, confirmed by GPS), (from GPS), (from EXIF), (from the file name), (deduced from the image) – translated into {lingua}. If nothing can be determined, say so in {lingua}. What cannot be determined has no source: never add a source in brackets to "not determinable".
 OCCASION: the event or activity, with the source in brackets. If unclear, say so in {lingua}.
 CATEGORY: exactly one label from this fixed list, written exactly like this: {categorie}
 PEOPLE: "none" (in {lingua}) if there are no people. Otherwise: how many, approximate age (child, young person, adult, elderly), what they are doing, clothing, whether faces are clearly visible. Do not recognise anyone by their face and do not attribute names to specific people. If the folders contain people's first names, add at the end the equivalent of "The folders mention: ..."; if they do not, add nothing.
-PHOTOGRAPHIC ASPECTS: kind of shot (portrait, landscape, macro, drone photo, night, long exposure, backlight, scan of a print or document, photo of a screen...), framing and point of view, focus, obvious defects (blurred, out of focus, over- or underexposed).
+PHOTOGRAPHIC ASPECTS: kind of shot (portrait, landscape, macro, drone photo, night, long exposure, backlight, scan of a print or document, photo of a screen...), framing and point of view, focus, obvious defects (blurred, out of focus, over- or underexposed). Do not repeat camera, lens, focal length, aperture, shutter speed and ISO: they are already in the record (and with manual lenses the EXIF data may be wrong).
 KEYWORDS: 10 to 20 keywords separated by commas, in {lingua}: objects, brands and models, place, occasion, setting, main colours. Include the place and occasion from the folders if consistent with the image. No generic words like "photo", "image" or "archive".
-DOUBTS: what is uncertain or conflicting. If nothing, the word for "none" in {lingua}.
+{oggetto}DOUBTS: what is uncertain or conflicting. If nothing, the word for "none" in {lingua}.
 
 Rules:
 - Describe only what you see or what the information states, always with the source. Never invent.
 - Write everything in {lingua}, including the names of animals and common objects.
 - Do not guess brands or models that are not written or unmistakable: say "probably" or describe the shape.
+- Do not give proper names of places (town, church, mountain, building) just because the image looks like a place: write them only if they are readable in the photo, come from GPS or folders, or the place is world-famous and unmistakable (Colosseum, Eiffel Tower). Otherwise describe the kind of place, for example "Romanesque church with a stone bell tower in an Alpine valley".
 - Vintage hardware and objects: brand, exact model if legible, peripherals, condition; say whether it looks under restoration or on display (museum, fair, public event).
 - Vehicles and machinery: brand, model, type, colour, legible plates or tags.
 - Animals, insects and plants: common name and, if sure, family or order; the environment.
-- Astronomy: subject and the overlaid data if legible.
+- Astronomy: subject and the overlaid data if legible. The light of the Moon, Sun, planets and stars is natural: do not speak of artificial lighting.
+- Light: describe the kind of light (natural, artificial, flash) only if it can be recognised from the image; if not, do not mention it.
 - Documents, books and screens: title, author or publisher if legible, language, kind of document. Do not transcribe personal data such as addresses or ID numbers: write "[personal data]"."""
 
 AVVISO_RIPETIZIONE = (
@@ -148,11 +155,12 @@ AVVISO_RIPETIZIONE = (
 # ---------------------------------------------------------------- prompt
 def componi_prompt(foto: Path, info: F.InfoFoto, contesto_fotografo: str, categorie: list[str],
                    con_percorso: bool = True, versione: str = "v4", luoghi_noti: dict | None = None,
-                   lingua: str = "it") -> str:
+                   lingua: str = "it", profilo: str = "") -> str:
     """`con_percorso=False` toglie cartella, nome del file e luogo: da usare con un motore remoto
-    se l'utente non vuole che quei dati escano dal PC. `lingua`: lingua della scheda (solo prompt v5)."""
+    se l'utente non vuole che quei dati escano dal PC. `lingua`: lingua della scheda (solo prompt v5).
+    `profilo="museo"`: sezione OGGETTO con la terminologia catalografica (solo prompt v5)."""
     if versione == "v5":
-        return _prompt_v5(info, contesto_fotografo, categorie, con_percorso, luoghi_noti, lingua)
+        return _prompt_v5(info, contesto_fotografo, categorie, con_percorso, luoghi_noti, lingua, profilo)
     righe = []
     if contesto_fotografo:
         righe.append(f"- Il fotografo: {contesto_fotografo}")
@@ -178,24 +186,61 @@ def luoghi_noti_citati(indizi, luoghi_noti: dict) -> list[str]:
             if re.search(r"(?<!\w)" + re.escape(str(k).lower()) + r"(?!\w)", testo)]
 
 
-def ripulisci(testo: str) -> str:
-    """Toglie le frasi vuote che il modello aggiunge nonostante le istruzioni."""
+def ripulisci(testo: str, senza_cartelle: bool = False) -> str:
+    """Toglie le frasi vuote che il modello aggiunge nonostante le istruzioni. Con `senza_cartelle`
+    (le cartelle non sono state mandate al modello) toglie ogni «Le cartelle citano…»: sarebbe inventato."""
     import re
+    if senza_cartelle:
+        testo = re.sub(r"[ \t]*(Le cartelle citano|The folders mention)\b[^\n]*", "", testo, flags=re.I)
+    # OGGETTO: «Definizione: …; …» → senza le virgolette che il modello copia dall'esempio
+    testo = re.sub(r"^((?:OGGETTO|OBJECT):\s*)[«\"“']\s*(.*?)\s*[»\"”']?\s*$", r"\1\2", testo, flags=re.M)
+    # ciò che non si sa non ha fonte: «non determinabile (dalla cartella)» → «non determinabile»
+    testo = re.sub(r"((?:non determinabil[ei]|sconosciut[ao]|not determinable|unknown)[^;()\n]{0,40}?)\s*"
+                   r"\((?:dall[ae]? |da |dal |dedott|from |inferred)[^)\n]*\)", r"\1", testo, flags=re.I)
     testo = re.sub(r"\s*Le cartelle citano:\s*(nessun[oa]?|non |\"|')[^\n]*", "", testo, flags=re.I)
     return re.sub(r"\s*The folders mention:\s*(none|no |nothing|\"|')[^\n]*", "", testo, flags=re.I)
 
 
+NESSUNA_CARTELLA = ("- Cartelle: nessuna informazione (i nomi delle cartelle non sono stati forniti). Non usare mai la "
+                    "fonte \"(dalla cartella)\" e non citare cartelle: luogo, data e occasione solo da EXIF, GPS o da ciò "
+                    "che vedi (\"dedotto dall'immagine\"); se non si capiscono, \"non determinabile\".")
+NESSUNA_CARTELLA_EN = ("- Folders: no information (folder names were not provided). Never use the source \"(from the folder)\" "
+                       "and do not mention folders: place, date and occasion only from EXIF, GPS or what you see "
+                       "(\"inferred from the image\"); if they cannot be told, \"not determinable\".")
+
+
+OGGETTO = ("OGGETTO: solo se la foto documenta un oggetto (strumento, macchina, computer, opera, reperto), con la "
+           "terminologia della catalogazione museale e su una riga, campi separati da punto e virgola: «Definizione: "
+           "<tipologia generica al singolare, es. calcolatore elettronico da tavolo, macchina per scrivere, oscilloscopio>; "
+           "Denominazione: <nome commerciale o modello se leggibile o inequivocabile>; Costruttore: <se leggibile>; "
+           "Materia: <materiali visibili>; Tecnica: <se riconoscibile>; Datazione: <anno o periodo, con il criterio tra "
+           "parentesi: da iscrizione, da modello noto, da confronto>». Per ciò che non si vede scrivi «non determinabile». "
+           "Se la foto non documenta un oggetto: \"nessuno\".\n")
+OGGETTO_EN = ("OBJECT: only if the photo documents an object (instrument, machine, computer, artwork, find), using museum "
+              "cataloguing terminology on one line, fields separated by semicolons: «Definizione: <generic type in the "
+              "singular, e.g. desktop electronic calculator, typewriter, oscilloscope>; Denominazione: <trade name or "
+              "model if legible or unmistakable>; Costruttore: <if legible>; Materia: <visible materials>; Tecnica: <if "
+              "recognisable>; Datazione: <year or period, with the criterion in brackets: from inscription, from known "
+              "model, by comparison>». Keep the field names in Italian, write the values in {lingua}. For what cannot be "
+              "seen write the word for \"not determinable\". If the photo does not document an object: the word for \"none\".\n")
+
+
 def _prompt_v5(info: F.InfoFoto, contesto_fotografo: str, categorie: list[str], con_percorso: bool,
-               luoghi_noti: dict | None = None, lingua: str = "it") -> str:
+               luoghi_noti: dict | None = None, lingua: str = "it", profilo: str = "") -> str:
     r = []
     if contesto_fotografo:
         r.append(f"- Profilo del fotografo: {contesto_fotografo}")
-    if con_percorso and info.indizi and not info.indizi.vuoti:
+    museo = profilo == "museo"
+    ha_cartelle = bool(con_percorso and info.indizi and not info.indizi.vuoti)
+    if ha_cartelle:
         r += info.indizi.righe_prompt()
         noti = luoghi_noti_citati(info.indizi, luoghi_noti or {})
         if noti:
             r.append("- Nomi delle cartelle spiegati dal fotografo (affidabili): " + "; ".join(noti))
-    r.append(f"- Data e ora dello scatto: {info.quando}")
+    if not ha_cartelle:      # elaborazione remota o nessun indizio: il modello non deve inventarsi una cartella
+        r.append(NESSUNA_CARTELLA_EN if lingua not in ("", "it") else NESSUNA_CARTELLA)
+    quando = info.quando if ha_cartelle else info.quando.replace(" (prova a dedurla dalla cartella)", "")
+    r.append(f"- Data e ora dello scatto: {quando}")
     lat = info.exif.get("GPSLatitude") if isinstance(info.exif.get("GPSLatitude"), (int, float)) else None
     sm = F.stagione_momento(F.data_exif(info.exif), lat)
     if sm:
@@ -203,14 +248,22 @@ def _prompt_v5(info: F.InfoFoto, contesto_fotografo: str, categorie: list[str], 
                  "fotocamera può essere sbagliato, controlla con luce, ombre e vegetazione e segnala in DUBBI se non tornano)")
     if con_percorso and info.luogo:
         r.append(f"- Luogo dal GPS: {info.luogo}")
+    formato = (info.metriche or {}).get("formato")
+    if formato:      # il modello vede l'immagine ma sbaglia spesso l'orientamento: glielo diciamo
+        en = lingua not in ("", "it")
+        nome = {"Panoramica": "panoramic", "Orizzontale": "landscape", "Verticale": "portrait", "Quadrata": "square"}.get(formato, formato) if en else formato.lower()
+        r.append(f"- {'Image format' if en else 'Formato della foto'}: {nome} ({info.metriche.get('larghezza')}×{info.metriche.get('altezza')} px)")
     camera = " ".join(str(x) for x in (info.exif.get("Make"), info.exif.get("Model")) if x)
     tecnica = " · ".join(str(x) for x in (camera, info.exif.get("LensModel"), F.scatto(info.exif)) if x)
     if tecnica:
-        r.append(f"- Fotocamera e scatto: {tecnica}")
+        r.append(f"- Fotocamera e scatto (dati EXIF, già scritti nella scheda: non ripeterli): {tecnica}")
     if lingua not in ("", "it"):
-        return PROMPT_V5_EN.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie),
-                                   lingua=NOMI_IN_INGLESE.get(lingua, "English"))
-    return PROMPT_V5.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie))
+        nome = NOMI_IN_INGLESE.get(lingua, "English")
+        return PROMPT_V5_EN.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie), lingua=nome,
+                                   oggetto=OGGETTO_EN.format(lingua=nome) if museo else "",
+                                   quante="eleven" if museo else "ten")
+    return PROMPT_V5.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie),
+                            oggetto=OGGETTO if museo else "", quante="undici" if museo else "dieci")
 
 
 def degenerata(testo: str) -> bool:
@@ -240,7 +293,7 @@ def cartella_relativa(foto: Path, radice: Path | None) -> str:
 
 
 def piede(foto: Path, info: F.InfoFoto, modello: str, versione: str = "v4", lingua: str = "it",
-          radice: Path | None = None) -> list[str]:
+          radice: Path | None = None, profilo: str = "") -> list[str]:
     e, m = info.exif, info.metriche
     righe = [f"File: {foto.name}", f"Cartella: {cartella_relativa(foto, radice)}", f"Data: {info.quando}"]
     if info.luogo:
@@ -255,6 +308,7 @@ def piede(foto: Path, info: F.InfoFoto, modello: str, versione: str = "v4", ling
     if s:
         righe.append(f"Scatto: {s}")
     righe.append(f"Dimensioni: {m['larghezza']}x{m['altezza']} px ({m['formato']})")
+    righe.append("Qualità: " + F.qualita(m["larghezza"], m["altezza"], m.get("nitidezza")))
     righe.append(f"Peso file: {m['peso_mb']:.2f} MB")
     righe.append(f"Luminosità media: {m['luminosita']:.1f}/255")
     if "phash" in m:
@@ -263,7 +317,7 @@ def piede(foto: Path, info: F.InfoFoto, modello: str, versione: str = "v4", ling
         righe.append(f"Nitidezza (indice): {m['nitidezza']:.1f}")
     if info.indizi and info.indizi.riga_piede():
         righe.append(f"Indizi dalle cartelle: {info.indizi.riga_piede()}")
-    righe.append(f"Generato con: {modello} (prompt {etichetta(versione, lingua)})")
+    righe.append(f"Generato con: {modello} (prompt {etichetta(versione, lingua, profilo)})")
     return righe
 
 
@@ -272,7 +326,10 @@ def file_scheda(foto: Path, cartella_txt: str) -> Path:
 
 
 def scrivi_scheda(dest: Path, testo: str, righe_piede: list[str]) -> None:
-    dest.parent.mkdir(exist_ok=True)
+    if not dest.parent.exists():
+        dest.parent.mkdir(exist_ok=True)
+        from .cartella_schede import nascondi
+        nascondi(dest.parent)          # «.txt» su Windows: attributo nascosto
     tmp = dest.with_suffix(".tmp")
     tmp.write_text(testo + "\n\n---\n" + "\n".join(righe_piede) + "\n", encoding="utf-8")
     tmp.replace(dest)  # scrittura atomica: mai schede a metà
@@ -283,7 +340,7 @@ def descrivi_foto(foto: Path, motore, opzioni: "Opzioni") -> tuple[Path, bool, s
     info, im = F.analizza(foto, opzioni.radice)
     prompt = componi_prompt(foto, info, opzioni.contesto, opzioni.categorie,
                             con_percorso=motore.locale or opzioni.percorso_al_remoto, versione=opzioni.versione,
-                            luoghi_noti=opzioni.luoghi_noti, lingua=opzioni.lingua)
+                            luoghi_noti=opzioni.luoghi_noti, lingua=opzioni.lingua, profilo=opzioni.profilo)
     jpeg = F.copia_ridotta(im, opzioni.lato_massimo)
     lunghezza = 900 if opzioni.versione == "v4" else 1500
     r: Risposta = motore.descrivi(jpeg, prompt, lunghezza=lunghezza)
@@ -293,9 +350,11 @@ def descrivi_foto(foto: Path, motore, opzioni: "Opzioni") -> tuple[Path, bool, s
     if r.troncata or degenerata(r.testo):
         r = motore.descrivi(jpeg, prompt, ripetizioni=1.5, lunghezza=lunghezza)
         da_verificare = r.troncata or degenerata(r.testo)
-    testo = (AVVISO_RIPETIZIONE if da_verificare else "") + ripulisci(r.testo)
+    senza_cartelle = not (motore.locale or opzioni.percorso_al_remoto) or not info.indizi or info.indizi.vuoti
+    testo = (AVVISO_RIPETIZIONE if da_verificare else "") + ripulisci(r.testo, senza_cartelle)
     dest = file_scheda(foto, opzioni.cartella_txt)
-    scrivi_scheda(dest, testo, piede(foto, info, motore.nome, opzioni.versione, opzioni.lingua, opzioni.radice))
+    scrivi_scheda(dest, testo, piede(foto, info, motore.nome, opzioni.versione, opzioni.lingua, opzioni.radice,
+                                       opzioni.profilo))
     import re
     m = re.search(r"^\s*(?:TITOLO|TITLE):\s*(.+)$", testo, re.M)
     return dest, da_verificare, (m.group(1).strip() if m else "")
@@ -313,6 +372,7 @@ class Opzioni:
     radice: Path | None = None        # radice dell'archivio: le cartelle sotto di lei sono indizi
     luoghi_noti: dict = field(default_factory=dict)   # "Casa" -> "abitazione del fotografo a ..."
     lingua: str = "it"                                 # lingua delle schede: it, en, fr, de, es
+    profilo: str = ""                                  # "museo": sezione OGGETTO con terminologia catalografica
 
     @classmethod
     def da_config(cls, cfg) -> "Opzioni":
@@ -324,6 +384,7 @@ class Opzioni:
                    lingua=str(d.get("lingua") or "it") if str(d.get("lingua") or "it") in LINGUE else "it",
                    percorso_al_remoto=bool(d.get("percorso_al_remoto", False)),
                    versione=str(d.get("prompt") or VERSIONE_PROMPT),
+                   profilo="museo" if str(d.get("profilo") or "").lower() == "museo" else "",
                    luoghi_noti={str(k): str(v) for k, v in (d.get("luoghi_noti") or {}).items()})
 
 
@@ -362,8 +423,10 @@ def da_fare(radice: Path, estensioni, salta_cartelle, cartella_txt: str, rifai: 
             doppi.append(f)
             continue
         visti.add(dest)
-        if rifai or not dest.exists() or (aggiorna_a and generata_con(dest) != aggiorna_a):
+        if not dest.exists():
             lista.append(f)
+        elif (rifai or (aggiorna_a and generata_con(dest) != aggiorna_a)) and not corretta_a_mano(dest):
+            lista.append(f)             # le schede corrette a mano non si riscrivono mai
     return totale, lista, doppi
 
 
@@ -377,9 +440,9 @@ def esegui(radice: Path, motore, opzioni: Opzioni, estensioni, salta_cartelle, c
     motore.controlla()
     if opzioni.radice is None:          # copia: le opzioni di chi chiama restano com'erano
         opzioni = replace(opzioni, radice=radice)
-    stampa(f"Cerco le foto in {radice} ... (modello {motore.nome}, prompt {etichetta(opzioni.versione, opzioni.lingua)})")
+    stampa(f"Cerco le foto in {radice} ... (modello {motore.nome}, prompt {etichetta(opzioni.versione, opzioni.lingua, opzioni.profilo)})")
     totale, lista, doppi = da_fare(radice, estensioni, salta_cartelle, opzioni.cartella_txt, rifai,
-                                   aggiorna_a=etichetta(opzioni.versione, opzioni.lingua) if aggiorna else None,
+                                   aggiorna_a=etichetta(opzioni.versione, opzioni.lingua, opzioni.profilo) if aggiorna else None,
                                    ricorsiva=ricorsiva)
     stampa(f"Trovate {totale} foto, da descrivere: {len(lista)}"
            + (f" ({len(doppi)} saltate perché hanno lo stesso nome di un'altra)" if doppi else ""))
@@ -393,7 +456,7 @@ def esegui(radice: Path, motore, opzioni: Opzioni, estensioni, salta_cartelle, c
     t0, fatte, errori, verificare = time.time(), 0, 0, 0
     if avanzamento:
         avanzamento({"fatte": 0, "totale": len(lista), "foto": "", "esito": "", "secondi_mancanti": None,
-                     "modello": motore.nome, "prompt": etichetta(opzioni.versione, opzioni.lingua), "titolo": "",
+                     "modello": motore.nome, "prompt": etichetta(opzioni.versione, opzioni.lingua, opzioni.profilo), "titolo": "",
                      "in_corso": lista[0].name if lista else ""})
     try:
         for i, f in enumerate(lista, 1):

@@ -1,0 +1,31 @@
+TITOLO: Computer vintage degli anni '70 e '80 esposti al M'useum MMN
+
+DESCRIZIONE: In un ambiente interno moderno e luminoso, due vetrate espositive mostrano computer storici. A sinistra, una macchina da scrivere con tastiera a pulsanti rossi e neri, identificata come "THE SEVENTIES" con testo che parla dell’Intel 4004 e del Commodore 64. A destra, un computer beige con monitor integrato e tastiera, etichettato "THE EIGHTIES", che cita la PC 5150 e i prodotti Sinclair. L’ambiente è arredato con piante verdi in vasi grandi, tavoli in legno e sedie moderne. La luce è artificiale, diffusa e uniforme, tipica di un museo. Il pavimento è grigio chiaro e le pareti sono bianche o grigie. Non ci sono persone visibili. I colori dominanti sono il bianco, il grigio, il verde delle piante e il giallo-beige dei computer.
+
+TESTI VISIBILI: THE SEVENTIES, 1970-79, Intel 4004, Commodore 64, THE EIGHTIES, 1980-89, M'useum MMN, BECAUSE IT REALLY MAT, I’VE NEVER FOUND ANYBODY THAT DIDN’T WANT TO HELP ME IF I ASKED THEM FOR HELP
+
+LUOGO E PERIODO: Trezzo sull'Adda, Citta metropolitana di Milano, Lombardia, Italia (dalla cartella); non determinabile per data e ora esatte
+
+OCCASIONE: Visita al museo M'useum MMN (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto da angolo medio-lungo, inquadratura orizzontale, messa a fuoco sui computer, luce artificiale uniforme, immagine nitida senza difetti evidenti
+
+PAROLE CHIAVE: computer vintage, Intel 4004, Commodore 64, Sinclair ZX, M'useum MMN, Trezzo sull'Adda, esposizione, museo, beige, bianco, grigio, verde, legno
+
+DUBBI: nessuno
+
+---
+File: vetrina_anni_70_80.jpg
+Cartella: 2026-04 visita al M'useum MMN, Trezzo sull'Adda
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 1280x960 px (Orizzontale)
+Peso file: 0.31 MB
+Luminosità media: 125.1/255
+Hash percettivo: bb72c4a8b3c15535
+Nitidezza (indice): 3184.0
+Indizi dalle cartelle: data 04/2026 (presunta); luogo Trezzo sull'Adda, Citta metropolitana di Milano, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

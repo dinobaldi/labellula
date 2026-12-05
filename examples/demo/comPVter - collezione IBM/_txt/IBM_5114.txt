@@ -1,0 +1,31 @@
+TITOLO: Computer IBM vintage su pavimento in ambiente interno
+
+DESCRIZIONE: Un computer IBM vintage, con cassa bianca e frontale nero, poggia su un pavimento a mosaico colorato. Sulla parte superiore della cassa è posizionata una periferica nera, probabilmente un dispositivo di input o output. Sul pannello anteriore sono visibili due maniglie verticali e un pulsante rosso con scritta "TO" e "PO". Il logo "IBM" è inciso sul lato destro del corpo. L’ambiente appare interno, con oggetti vari sullo sfondo, tra cui sacchetti e altri materiali. La luce sembra artificiale, diffusa, tipica di un locale chiuso. Non è possibile determinare il momento esatto della giornata né la stagione. Nessuna persona è visibile nell'immagine.
+
+TESTI VISIBILI: IBM, TO, PO
+
+LUOGO E PERIODO: non determinabile
+
+OCCASIONE: non determinabile
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: inquadratura frontale ravvicinata, messa a fuoco sulla cassa del computer, immagine leggermente granulosa ma nitida nei dettagli principali
+
+PAROLE CHIAVE: computer IBM, hardware vintage, pavimento marmo, ambiente interno, colore bianco, colore nero, pulsante rosso, maniglie verticali, periferica nera, luogo interno
+
+DUBBI: non ci sono dubbi evidenti sull’identità dell’oggetto o sui testi visibili; tuttavia, la data e il luogo rimangono incerti poiché non sono verificabili dall’immagine stessa.
+
+---
+File: IBM_5114.jpg
+Cartella: comPVter - collezione IBM
+Data: sconosciuta (prova a dedurla dalla cartella)
+Software: Picasa
+Dimensioni: 538x720 px (Verticale)
+Peso file: 0.11 MB
+Luminosità media: 89.1/255
+Hash percettivo: d470ca7a2dcbc525
+Nitidezza (indice): 1199.3
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

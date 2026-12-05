@@ -15,7 +15,7 @@ API GET (risposte JSON salvo immagini e CSV):
   /api/conta?percorso=            foto da descrivere in una cartella (con le sottocartelle)
   /api/lavoro                     stato del lavoro di descrizione in corso
   /api/modelli                    modelli Ollama installati che sanno guardare le immagini
-  /miniatura?id=<id_foto>[&lato=1600]  JPEG ridotto a 480 px (o 1600 px), in cache
+  /miniatura?id=<id_foto>[&lato=1280]  WebP ridotto a 400 px (o 1280 px per il pannello), in cache
   /foto?id=<id_foto>              foto originale
 
 API POST (corpo JSON, intestazione obbligatoria `X-Labellula: 1`):
@@ -48,7 +48,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .indice import Filtri, Indice
-from .miniature import miniatura
+from .miniature import GRIGLIA, INTERA, PANNELLO, miniatura, pulisci_vecchie
 
 WEB = Path(__file__).with_name("web")
 
@@ -70,10 +70,12 @@ FIRMA_AVVIO = firma_codice()
 HOST_AMMESSI = {"localhost", "127.0.0.1", "[::1]"}
 # Dalla rete di casa queste POST non sono ammesse: cambiano dove vanno le foto (Ollama), cosa si legge
 # dal disco (archivio) o chi può entrare (rete). Si usano solo dal computer su cui gira Labellula.
-SOLO_DA_QUESTO_COMPUTER = {"/api/ollama", "/api/ollama/prova", "/api/archivio", "/api/lingua", "/api/rete"}
+CHIUSURA_AUTOMATICA_MINUTI = 3   # senza pagine aperte (e senza lavori) il server si chiude da solo
+SOLO_DA_QUESTO_COMPUTER = {"/api/spegni", "/api/ollama", "/api/ollama/prova", "/api/archivio", "/api/lingua", "/api/rete",
+                           "/api/remoto", "/api/luoghi_noti"}
 CAMPI_CSV = ["id_foto", "cartella", "nome", "data", "anno", "categoria", "titolo", "descrizione", "testi",
              "luogo", "occasione", "persone_testo", "persone_riconosciute", "fotografia", "parole_chiave",
-             "dubbi", "modello"]
+             "dubbi", "modello", "testo_alternativo"]
 
 
 class LetturaScrittura:
@@ -123,6 +125,7 @@ class Applicazione:
         self.semantico = semantico
         self.indice = indice
         self.cache = cache_miniature
+        threading.Thread(target=pulisci_vecchie, args=(cache_miniature,), daemon=True).start()   # JPEG della 0.2
         self.estensioni = {e.lower() for e in estensioni}
         self.cfg = cfg
         self.lavori = None
@@ -132,6 +135,9 @@ class Applicazione:
         self.ascolto = "127.0.0.1"          # indirizzo su cui il server è stato avviato (avvia())
         self.porta = 8765
         self._lock_indice = LetturaScrittura()
+        self._lock_aggiorna = threading.Lock()          # un aggiornamento della ricerca alla volta
+        self.ultimo_contatto = time.time()              # ultima richiesta da una pagina aperta
+        self.spegni = None                              # impostata da avvia(): chiude il server
         if cfg is not None:
             from .lavori import GestoreLavori
             self.lavori = GestoreLavori(cfg, al_termine=self.aggiorna_ricerca)
@@ -170,10 +176,11 @@ class Applicazione:
         s = (self.cfg.dati.get("servizio") if self.cfg else None) or {}
         m = self.cfg["modello"] if self.cfg else {}
         from .descrizione import Opzioni, etichetta
-        prompt = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua) if self.cfg else ""
+        prompt = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua, Opzioni.da_config(self.cfg).profilo) if self.cfg else ""
         demo = Path(__file__).resolve().parent.parent / "examples" / "demo"
         return {"archivio": str(self.radice), "demo": str(demo) if demo.is_dir() else "",
                 "in_demo": demo.is_dir() and self.radice == demo.resolve(),
+                "archivio_mancante": not self.radice.is_dir(),      # spostato, rinominato o cancellato
                 "motore": m.get("motore", "ollama"), "modello": m.get("nome", ""),
                 "prompt": prompt, "hardware": self.hardware(), "heic": self.heic(),
                 "ollama_url": m.get("ollama_url", ""),
@@ -202,6 +209,10 @@ class Applicazione:
     # ----------------------------------------------------- aggiornare la ricerca
     def aggiorna_ricerca(self, cartella: Path | None = None, messaggio=print) -> None:
         """Ricostruisce l'indice per parole e aggiorna i vettori (solo quelli nuovi), poi li ricarica."""
+        with self._lock_aggiorna:
+            self._aggiorna_ricerca(cartella, messaggio)
+
+    def _aggiorna_ricerca(self, cartella: Path | None, messaggio) -> None:
         from .indice import costruisci
         from .registro import NOME_FILE as REGISTRO
         cfg = self.cfg
@@ -234,6 +245,115 @@ class Applicazione:
             messaggio(f"Ricerca per significato non aggiornata: {ex}")
         messaggio("Ricerca aggiornata.")
 
+    # ----------------------------------------------------- elaborazione remota
+    def invia_suggerimento(self, corpo: dict, locale: bool, post=None) -> tuple[dict, int]:
+        """Manda un suggerimento al servizio di Labellula, che apre una issue nel repository dei tester.
+        Partono solo testo, email facoltativa, versione, sistema, motore e lingua; il codice dei crediti solo se
+        chi scrive lo vuole e solo da questo computer (il relay lo scrive mascherato, con la nota del codice)."""
+        import platform
+        import requests
+        from . import __version__
+        from .motori import URL_REMOTO
+        testo = str(corpo.get("testo") or "").strip()
+        if len(testo) < 5:
+            return {"errore": "Scrivi almeno qualche parola."}, HTTPStatus.BAD_REQUEST
+        r = (self.cfg.dati.get("remoto") if self.cfg else None) or {}
+        codice = str(r.get("codice") or "") if locale and corpo.get("con_codice") else ""
+        m = self.cfg["modello"] if self.cfg else {}
+        dati = {"testo": testo[:4000], "email": str(corpo.get("email") or "").strip()[:120],
+                "versione": __version__, "sistema": f"{platform.system()} {platform.release()}"[:60],
+                "motore": f"{m.get('motore', 'ollama')} {m.get('nome', '')}".strip()[:60],
+                "lingua": str(corpo.get("lingua") or "")[:5]}
+        try:
+            risposta = (post or requests.post)(f"{(r.get('url') or URL_REMOTO).rstrip('/')}/v1/suggerimenti", json=dati,
+                                               headers={"Authorization": f"Bearer {codice}"} if codice else {}, timeout=30)
+            j = risposta.json()
+        except Exception:
+            return {"errore": "Il servizio non risponde: riprova più tardi (serve internet)."}, HTTPStatus.BAD_GATEWAY
+        if risposta.status_code != 200:
+            return {"errore": j.get("errore") or f"errore {risposta.status_code}"}, risposta.status_code
+        return {"ok": True, "con_codice": bool(codice)}, HTTPStatus.OK
+
+    def stato_remoto(self, verifica: bool = False) -> dict:
+        """Motore in uso e, con un codice, crediti rimasti (chiedendoli al servizio solo se `verifica`)."""
+        if not self.cfg:
+            return {"attivo": False}
+        from .motori import URL_REMOTO
+        r = self.cfg.dati.get("remoto") or {}
+        codice = str(r.get("codice") or "")
+        out = {"attivo": self.cfg["modello"].get("motore") == "remoto", "url": r.get("url") or URL_REMOTO,
+               "codice": (codice[:8] + "…" + codice[-4:]) if codice else "", "crediti": None}
+        if verifica:                      # stato pubblico: GPU accese, in pausa o spente, foto in coda
+            try:
+                import requests
+                out["servizio"] = requests.get(f"{out['url'].rstrip('/')}/v1/servizio", timeout=8).json()
+            except Exception:
+                out["servizio"] = None
+        if verifica and codice:
+            from .motori import ErroreMotore, MotoreRemoto
+            try:
+                s = MotoreRemoto(out["url"], codice).stato()
+                out.update(crediti=s.get("crediti"), lavoratori=s.get("lavoratori"), in_coda=s.get("in_coda"), scade=s.get("scade"))
+            except ErroreMotore as ex:
+                out["errore"] = str(ex)
+        return out
+
+    def imposta_remoto(self, codice: str, attiva: bool) -> dict:
+        """Con `attiva`: prova il codice e, se è valido, lo salva e usa il motore remoto.
+        Senza: torna a Ollama (il codice resta salvato)."""
+        from .config import imposta_valore
+        from .motori import URL_REMOTO, ErroreMotore, MotoreRemoto
+        r = self.cfg.dati.setdefault("remoto", {})
+        s: dict = {}
+        if attiva:
+            codice = codice.strip().upper() or str(r.get("codice") or "")
+            if not codice:
+                return {"ok": False, "errore": "Scrivi il codice (LBL-XXXX-XXXX-XXXX)."}
+            try:
+                s = MotoreRemoto(r.get("url") or URL_REMOTO, codice).stato()
+            except ErroreMotore as ex:
+                return {"ok": False, "errore": str(ex)}
+            r["codice"] = codice
+            if self.cfg.file:
+                imposta_valore(self.cfg.file, "remoto", "codice", codice)
+        motore = "remoto" if attiva else "ollama"
+        self.cfg["modello"]["motore"] = motore
+        if self.cfg.file:
+            imposta_valore(self.cfg.file, "modello", "motore", motore)
+        out = self.stato_remoto()
+        out.update(ok=True, crediti=s.get("crediti"))
+        return out
+
+    # ----------------------------------------------------- correzioni a mano
+    def correggi_scheda(self, fid: str, campi: dict) -> dict:
+        """Corregge la scheda della foto `fid` e aggiorna la ricerca in sottofondo."""
+        from .descrizione import file_scheda
+        from .modifica import correggi
+        foto = self.percorso_foto(fid)
+        if foto is None:
+            raise FileNotFoundError("foto non trovata")
+        txt = file_scheda(foto, self.cfg["schede"]["cartella_txt"] if self.cfg else "_txt")
+        if not txt.exists():
+            raise FileNotFoundError("scheda non trovata")
+        nuovi = correggi(txt, {k: v for k, v in campi.items() if v is not None})
+        threading.Thread(target=self.aggiorna_ricerca, kwargs={"messaggio": lambda s: None},
+                         name="labellula-correzione", daemon=True).start()
+        return {"ok": True, "campi": nuovi}
+
+    def ricorda_luogo(self, nome: str, spiegazione: str) -> dict:
+        """Aggiunge a descrizione.luoghi_noti: il nome di una cartella e cosa significa (per le prossime schede)."""
+        from .config import imposta_valore
+        nome, spiegazione = " ".join(nome.split()), " ".join(spiegazione.split())
+        if not nome or not spiegazione or len(nome) > 80 or len(spiegazione) > 200:
+            raise ValueError("Scrivi il nome (come compare nelle cartelle) e cosa significa.")
+        d = self.cfg.dati.setdefault("descrizione", {})
+        noti = dict(d.get("luoghi_noti") or {})
+        noti[nome] = spiegazione
+        d["luoghi_noti"] = noti
+        if self.cfg.file:
+            imposta_valore(self.cfg.file, "descrizione", "luoghi_noti", noti)
+        return {"ok": True, "luoghi_noti": noti}
+
     def cambia_archivio(self, radice: str) -> dict:
         """Scrive la nuova radice in config.yaml (con copia .bak) e ricostruisce la ricerca."""
         p = Path(radice)
@@ -259,6 +379,7 @@ def _filtri(q: dict) -> Filtri:
         anno_a=int(q["anno_a"]) if q.get("anno_a") else None,
         persona=q.get("persona", ""), cartella=q.get("cartella", ""),
         da_verificare=q.get("verificare") == "1",
+        risoluzione=q.get("risoluzione", ""), nitidezza=q.get("nitidezza", ""),
     )
 
 
@@ -354,6 +475,9 @@ def crea_handler(app: Applicazione):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if self._blocca_se_serve(u.path):
                 return
+            app.ultimo_contatto = time.time()
+            if u.path == "/api/vivo":                  # la pagina aperta dice ogni 20 s che c'è ancora
+                return self._json({"ok": True})
             if u.path == "/esci":
                 from .accesso import NOME_COOKIE
                 return self._html("", cookie=f"{NOME_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict", vai="/")
@@ -449,16 +573,29 @@ def crea_handler(app: Applicazione):
                                    "modelli": modelli_visione(app.cfg["modello"]["ollama_url"]) if app.cfg else []})
             if u.path == "/api/lavoro":
                 return self._json(app.lavori.stato() if app.lavori else {"attivo": False})
+            if u.path == "/api/remoto":
+                return self._json(app.stato_remoto(verifica=q.get("verifica") == "1" and not self._remoto()))
+            if u.path == "/api/chiedi":
+                if not app.cfg:
+                    return self._json({"errore": "non disponibile"}, HTTPStatus.CONFLICT)
+                from .domande import chiedi
+                try:
+                    return self._json(chiedi(q.get("q", ""), app.indice, app.semantico, app.cfg))
+                except ValueError as ex:
+                    return self._json({"errore": str(ex)}, HTTPStatus.BAD_REQUEST)
+                except Exception as ex:
+                    return self._json({"errore": "il modello per le domande non risponde: " + self._messaggio(ex)},
+                                      HTTPStatus.BAD_GATEWAY)
             if u.path in ("/miniatura", "/foto"):
                 p = app.percorso_foto(q.get("id", ""))
                 if p is None:
                     return self._json({"errore": "foto non trovata"}, HTTPStatus.NOT_FOUND)
                 if u.path == "/foto":
                     if p.suffix.lower() in (".heic", ".heif"):     # i browser (tranne Safari) non mostrano l'HEIC
-                        return self._file(miniatura(p, app.cache, q["id"], 3000), "image/jpeg", cache_sec=86400)
+                        return self._file(miniatura(p, app.cache, q["id"], INTERA), "image/webp", cache_sec=86400)
                     return self._file(p)
-                lato = 1600 if q.get("lato") == "1600" else 480  # (3000 solo per le HEIC "originali")
-                return self._file(miniatura(p, app.cache, q["id"], lato), "image/jpeg", cache_sec=86400)
+                lato = PANNELLO if q.get("lato") in ("1280", "1600") else GRIGLIA   # INTERA solo per le HEIC
+                return self._file(miniatura(p, app.cache, q["id"], lato), "image/webp", cache_sec=86400)
             # file statici dell'interfaccia
             nome = "index.html" if u.path in ("", "/") else u.path.lstrip("/")
             f = (WEB / nome).resolve()
@@ -484,6 +621,8 @@ def crea_handler(app: Applicazione):
                 u = urlparse(self.path)
                 if self._remoto() and u.path in SOLO_DA_QUESTO_COMPUTER:
                     return self._json({"errore": "si imposta solo dal computer con Labellula"}, HTTPStatus.FORBIDDEN)
+                if u.path == "/api/suggerimento":
+                    return self._json(*app.invia_suggerimento(corpo, locale=not self._remoto()))
                 if u.path == "/api/lavoro":
                     if self._remoto() and not app.nell_archivio(str(corpo.get("cartella", ""))):
                         return self._json({"errore": "dalla rete si descrivono solo cartelle dell'archivio"},
@@ -516,6 +655,22 @@ def crea_handler(app: Applicazione):
                         if app.cfg.file:
                             imposta_valore(app.cfg.file, sezione, "lingua", lingua)
                     return self._json({"ok": True, "lingua": lingua})
+                if u.path == "/api/spegni":
+                    if app.lavori.stato().get("attivo"):
+                        return self._json({"errore": "c'è un lavoro in corso: fermalo prima di chiudere"},
+                                          HTTPStatus.CONFLICT)
+                    self._json({"ok": True})
+                    if app.spegni:
+                        threading.Timer(0.5, app.spegni).start()
+                    return
+                if u.path == "/api/scheda/correggi":
+                    return self._json(app.correggi_scheda(str(corpo.get("id", "")), dict(corpo.get("campi") or {})))
+                if u.path == "/api/luoghi_noti":
+                    return self._json(app.ricorda_luogo(str(corpo.get("nome", "")), str(corpo.get("spiegazione", ""))))
+                if u.path == "/api/remoto":
+                    if app.lavori.stato().get("attivo"):
+                        return self._json({"errore": "aspetta la fine del lavoro in corso"}, HTTPStatus.CONFLICT)
+                    return self._json(app.imposta_remoto(str(corpo.get("codice", "")), bool(corpo.get("attiva", True))))
                 if u.path == "/api/rete":
                     return self._json(self._imposta_rete(corpo))
                 if u.path == "/api/archivio":
@@ -578,9 +733,33 @@ def crea_handler(app: Applicazione):
     return Handler
 
 
-def avvia(app: Applicazione, indirizzo: str = "127.0.0.1", porta: int = 8765, apri_browser: bool = True):
+def sorveglia_chiusura(app: Applicazione, minuti: float, stampa=print) -> bool:
+    """Vero se il server può chiudersi da solo: nessuna pagina da `minuti`, nessun lavoro, niente rete di casa
+    (con il telefono attivo il server resta acceso: chi lo usa dalla rete non ha un'icona per riaprirlo)."""
+    if minuti <= 0 or app.ascolto not in ("127.0.0.1", "localhost"):
+        return False
+    if app.lavori and app.lavori.stato().get("attivo"):
+        app.ultimo_contatto = time.time()          # dopo un lavoro lungo si riparte da adesso
+        return False
+    return time.time() - app.ultimo_contatto > minuti * 60
+
+
+def avvia(app: Applicazione, indirizzo: str = "127.0.0.1", porta: int = 8765, apri_browser: bool = True,
+          chiusura_minuti: float = CHIUSURA_AUTOMATICA_MINUTI):
     srv = ThreadingHTTPServer((indirizzo, porta), crea_handler(app))
     app.ascolto, app.porta = indirizzo, porta
+    app.spegni = srv.shutdown
+    app.ultimo_contatto = time.time()
+
+    def sorveglia():
+        while True:
+            time.sleep(15)
+            if sorveglia_chiusura(app, chiusura_minuti):
+                print(f"Nessuna pagina di Labellula aperta da {chiusura_minuti:g} minuti: chiudo il server "
+                      "(si riapre con l'icona).", flush=True)
+                srv.shutdown()
+                return
+    threading.Thread(target=sorveglia, name="labellula-chiusura", daemon=True).start()
     url = f"http://{'localhost' if indirizzo in ('127.0.0.1', '0.0.0.0') else indirizzo}:{porta}/"
     if indirizzo not in ("127.0.0.1", "localhost"):
         import socket
@@ -604,3 +783,4 @@ def avvia(app: Applicazione, indirizzo: str = "127.0.0.1", porta: int = 8765, ap
         print("\nServer fermato.")
     finally:
         srv.server_close()
+        print("Labellula chiusa.", flush=True)

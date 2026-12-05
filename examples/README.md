@@ -51,8 +51,13 @@ Questi esempi faranno parte del set di riferimento per misurare i miglioramenti 
 
 ## Archivio dimostrativo
 
-In `demo/` ci sono foto di **ctrlalt.museum**, il museo dell'informatica dell'associazione culturale comPVter a Pavia: l'Olivetti Programma 101 (foto dell'archivio del museo) e, scattate da Dino Baldi il giorno dell'inaugurazione (12/05/2022), Commodore PET 2001, Commodore 64, Sinclair ZX Spectrum, Apple IIc; poi l'interno della sala espositiva e un'astrofotografia della nebulosa NGC 281 «Pacman» ripresa da Dino con un telescopio Seestar S50. Le schede accanto sono state generate da Labellula (prompt v5.2) e sono pronte all'uso: al primo avvio, con l'archivio vuoto, la pagina propone **«Guarda l'archivio dimostrativo»**, così si può provare la ricerca anche prima di descrivere le proprie foto e anche senza GPU.
+In `demo/` ci sono 17 foto di computer e oggetti storici, con le schede già pronte (prompt v5.5): al primo avvio, con l'archivio vuoto, la pagina propone **«Guarda l'archivio dimostrativo»**, così si può provare la ricerca anche prima di descrivere le proprie foto e anche senza GPU.
 
-Anche qui le schede sono lasciate come le ha scritte il modello, errori compresi: per esempio la Programma 101 (Olivetti, 1965, il primo computer da scrivania programmabile) viene chiamata «calcolatore meccanico», mentre è elettronica, e il suo lettore di schede magnetiche diventa una «rotella di programmazione».
+- **ctrlalt.museum**, il museo dell'informatica dell'associazione culturale comPVter a Pavia: l'Olivetti Programma 101 (archivio del museo); Commodore PET 2001, Commodore 64, Sinclair ZX Spectrum e Apple IIc scattate da Dino Baldi all'inaugurazione (12/05/2022); le sale espositive, un oscilloscopio del laboratorio e l'insegna del museo (foto pubblicate dal museo su ctrlalt.museum).
+- Dalla visita di ctrlalt.museum al **M'useum, il museo d'impresa di MMN a Trezzo sull'Adda** (aprile 2026, foto dell'articolo «Oltre il nostro museo» su ctrlalt.museum): un Sol Terminal Computer e la vetrina degli anni '70 e '80 con il PDP-11/55. I computer sono di quel museo, non di ctrlalt.museum.
+- **Archivio di comPVter** (compvter.org): Famicom con Disk System e dischetti, unità a dischetti IBM 5114, interfaccia LEGO Dacta.
+- Un'astrofotografia della nebulosa NGC 281 «Pacman», ripresa da Dino con un telescopio Seestar S50.
 
-Delle foto sono stati tenuti solo data e modello della fotocamera (niente GPS né numero di serie). Licenza: CC BY 4.0, come le altre.
+Le schede sono lasciate come le ha scritte il modello, errori compresi: per esempio la Programma 101 (Olivetti, 1965, il primo computer da scrivania programmabile) viene scambiata per una «macchina da scrivere». È utile per capire che il modello propone e una persona decide (pulsante **Correggi**).
+
+Delle foto sono stati tenuti solo data e modello della fotocamera (niente GPS). Diritti: le foto di Dino Baldi sono CC BY 4.0, come le altre; quelle di ctrlalt.museum e dell'archivio di comPVter sono dell'associazione culturale comPVter APS e sono usate con il suo permesso, citando «Foto ctrlalt.museum / comPVter – Labellula».

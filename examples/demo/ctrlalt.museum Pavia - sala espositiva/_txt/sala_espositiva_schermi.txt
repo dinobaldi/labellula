@@ -1,0 +1,31 @@
+TITOLO: Sala espositiva del ctrlalt.museum a Pavia con schermi e computer vintage
+
+DESCRIZIONE: La foto mostra una sala espositiva interna del ctrlalt.museum a Pavia, caratterizzata da un grande schermo a parete diviso in quattro pannelli neri al centro della stanza. Ai lati dello schermo sono disposte mensole con numerosi computer vintage, tra cui modelli beige e bianchi, alcuni con monitor integrati. In primo piano ci sono due grossi contenitori neri su ruote, probabilmente per attrezzature o hardware. A sinistra c’è un divano grigio su pavimento in legno chiaro, accanto a una colonna bianca con la scritta verticale “COMPUTING” e adesivi vari. Sullo sfondo si intravede una scala metallica che porta a un livello superiore e scaffali pieni di libri e altri oggetti tecnologici. L'ambiente è illuminato artificialmente da faretti puntati verso lo schermo e le mensole. Non sono visibili persone né segni di attività in corso. I colori dominanti sono il grigio, il nero, il bianco e il marrone del legno. Il momento sembra essere quello diurno, ma non è possibile determinare l’esatta ora o la stagione.
+
+TESTI VISIBILI: COMPUTING, MY GARAGE MY RULES, [scritte parziali su adesivi], ctrlalt.museum
+
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); sala espositiva (dedotto dall'immagine)
+
+OCCASIONE: esposizione permanente di hardware vintage (dalla cartella)
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: scatto orizzontale, punto di vista frontale, messa a fuoco sullo schermo centrale, nessun difetto evidente
+
+PAROLE CHIAVE: computer vintage, schermi, ctrlalt.museum, Pavia, esposizione, hardware, legno chiaro, grigio, nero, beige, divano, contenitori neri, mensole, libri, scala metallica
+
+DUBBI: nessuno
+
+---
+File: sala_espositiva_schermi.jpg
+Cartella: ctrlalt.museum Pavia - sala espositiva
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 2000x1500 px (Orizzontale)
+Peso file: 0.59 MB
+Luminosità media: 108.7/255
+Hash percettivo: a47b171e6964d1cc
+Nitidezza (indice): 1999.3
+Indizi dalle cartelle: luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

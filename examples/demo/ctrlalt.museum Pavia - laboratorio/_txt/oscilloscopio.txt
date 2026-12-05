@@ -1,0 +1,31 @@
+TITOLO: Oscilloscopio LeCroy WaveAce 214 in laboratorio a Pavia
+
+DESCRIZIONE: L’immagine mostra un oscilloscopio digitale LeCroy WaveAce 214 con schermo spento, posizionato su una superficie bianca. Il dispositivo ha quattro canali di ingresso (CH1–CH4), regolatori verticali e orizzontali, pulsanti per trigger e acquisizione, e un pannello di controllo con funzioni come AUTO, RUN/STOP e MENU. La parte frontale include connettori BNC, porta USB e interruttore di alimentazione. L’ambiente è interno, probabilmente uno spazio di lavoro o laboratorio, illuminato artificialmente con luce uniforme. I colori dominanti sono il nero del corpo dell’apparecchio e il grigio argento dei bordi. Non si osserva alcuna persona né attività in corso. L'oggetto appare nuovo o ben conservato, senza segni evidenti di usura.
+
+TESTI VISIBILI: LeCroy, WAVEACE 214, 100 MHz Oscilloscope 1 GS/s, CH1, CH2, CH3, CH4, MATH, REF, TRIG MENU, SET TO 50%, FORCE, AUTO, SINGLE, Run Control, RUN STOP, INTENSITY/ADJUST, CURSORS, ACQUIRE, SAVE RECALL, DEFAULT SETUP, MEASURE, DISPLAY, UTILITY, HELP, Vertical, Horizontal, Push-Variable, Push-Zero, Push-Zoom, Position, HORIZ MENU, ALL INPUTS 1 MΩ // 13pF ± 400 Vpk CAT I
+
+LUOGO E PERIODO: Pavia, Provincia di Pavia, Lombardia, Italia (dalla cartella); data e ora non determinabili
+
+OCCASIONE: non determinabile
+
+CATEGORIA: lavoro
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto da primo piano dell’apparecchio su sfondo neutro; messa a fuoco precisa sull’oggetto; immagine nitida senza difetti evidenti.
+
+PAROLE CHIAVE: oscilloscopio, LeCroy WaveAce 214, laboratorio, Pavia, strumento elettronico, schermo spento, pannello di controllo, BNC, USB, nero, grigio argento, interno
+
+DUBBI: nessuno
+
+---
+File: oscilloscopio.jpg
+Cartella: ctrlalt.museum Pavia - laboratorio
+Data: sconosciuta (prova a dedurla dalla cartella)
+Dimensioni: 2000x1500 px (Orizzontale)
+Peso file: 0.35 MB
+Luminosità media: 139.4/255
+Hash percettivo: eb6395bcd0c16b42
+Nitidezza (indice): 1169.0
+Indizi dalle cartelle: luogo Pavia, Provincia di Pavia, Lombardia, Italia (presunto)
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)

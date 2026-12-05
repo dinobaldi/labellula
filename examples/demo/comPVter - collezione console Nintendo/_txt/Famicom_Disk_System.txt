@@ -1,0 +1,32 @@
+TITOLO: Famicom Disk System con due dischetti da gioco
+
+DESCRIZIONE: In primo piano, un sistema Nintendo Family Computer Disk System rosso e bianco, con una console superiore rossa e un lettore nero sotto. Davanti a esso, due dischetti floppy: uno giallo con etichetta "A グルラマ" e marchio Nintendo, e uno blu con scrittura manoscritta in giapponese. Sfondo: una superficie bianca, probabilmente un tavolo, con parte di una tastiera retro visibile in alto a sinistra. Ambiente interno, illuminazione artificiale diffusa, senza segni di sole o ombre nette. Colori dominanti: rosso, bianco, giallo, blu. Nessuna persona presente. L'immagine è stata scattata il 27 maggio 2012 alle 11:52 (da EXIF), presumibilmente durante la mattina primaverile.
+
+TESTI VISIBILI: FAMILY COMPUTER, Nintendo, HVC-028, FAMILY COMPUTER DISK SYSTEM, A グルラマ, ©BANDAI 1986 JAPAN, NINTENDO, [scrittura manoscritta su disco blu]
+
+LUOGO E PERIODO: non determinabile
+
+OCCASIONE: non determinabile
+
+CATEGORIA: hardware-vintage
+
+PERSONE: nessuna
+
+ASPETTI FOTOGRAFICI: foto statica, inquadratura frontale e ravvicinata, messa a fuoco sui dischetti e sulla console, nessun difetto evidente
+
+PAROLE CHIAVE: Famicom Disk System, Nintendo, dischetti floppy, gioco, console retro, giallo, blu, interno, tavolo, primavera, mattina
+
+DUBBI: nessuno
+
+---
+File: Famicom_Disk_System.jpg
+Cartella: comPVter - collezione console Nintendo
+Data: 27/05/2012 11:52 (da EXIF)
+Fotocamera: Apple iPhone 4
+Software: 5.1.1
+Dimensioni: 1494x2000 px (Verticale)
+Peso file: 0.49 MB
+Luminosità media: 137.5/255
+Hash percettivo: a327957c354ec3a1
+Nitidezza (indice): 420.5
+Generato con: qwen3-vl:8b-instruct (prompt v5.5)
