@@ -36,7 +36,10 @@ PREDEFINITI = {
     "descrizione": {"contesto": "", "categorie": None, "percorso_al_remoto": False, "lingua": "it", "profilo": "generale"},
     "interfaccia": {"lingua": ""},
     "volti": {"attivo": False, "cartella_db": None, "dimensione_minima_px": 80},
+    "soggetti": {"attivi": True},
+    "libro": {"cartella": ""},              # cartella di appoggio del fotolibro (vuota = Documenti/«Libro - foto scelte»)
     "dati": {"cartella": "dati"},
+    "aggiornamenti": {"controlla": True},   # una volta al giorno chiede a GitHub se c'è una versione nuova
     "server": {"indirizzo": "127.0.0.1", "porta": 8765, "password_hash": "", "chiusura_automatica_minuti": 3},
     "servizio": {"url_acquisto": "https://ctrlalt.museum/ctrlalter/", "url_donazioni": "https://ctrlalt.museum/ctrlalter/"},
 }

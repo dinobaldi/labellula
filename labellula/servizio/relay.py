@@ -28,6 +28,7 @@ import base64
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
@@ -46,7 +47,7 @@ MAX_JPEG = 3 * 1024 * 1024          # la copia ridotta pesa ~200-400 KB
 MAX_PROMPT = 30_000
 MAX_CODA_PER_CODICE = 4             # foto in attesa per codice (Labellula ne manda una alla volta)
 MAX_CODA = 300
-ATTESA_CLIENTE = 100                # secondi: poi 202 e il cliente richiede
+ATTESA_CLIENTE = 60                 # secondi: poi 202 e il cliente richiede (ben sotto i 120 s dei clienti 0.3)
 ATTESA_LAVORATORE = 25              # long polling del lavoratore
 SCADENZA_PRESO = 300                # un lavoro preso e non restituito torna in coda (lavoratore caduto)
 SCADENZA_LAVORO = 900               # dopo 15 minuti un lavoro (e la sua foto) viene dimenticato
@@ -216,6 +217,7 @@ class Lavoro:
     prompt: str
     ripetizioni: float
     lunghezza: int
+    richiesta: str = ""                 # identificativo scelto dal cliente: se ripete la richiesta, stesso lavoro
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     stato: str = "coda"                 # coda, preso, fatto, errore
     creato: float = field(default_factory=time.time)
@@ -249,9 +251,16 @@ class Coda:
                     if lid in self._attesa:
                         self._attesa.remove(lid)
 
-    def aggiungi(self, l: Lavoro) -> None:
+    def aggiungi(self, l: Lavoro) -> Lavoro:
+        """Mette in coda il lavoro. Se il cliente ripete una richiesta (stesso codice e stesso `richiesta`,
+        per esempio dopo un timeout di rete) restituisce il lavoro già esistente: nessun doppione, nessun
+        credito scalato due volte, e il risultato già pronto non va perso."""
         with self._cond:
             self._pulisci()
+            if l.richiesta:
+                for x in self._lavori.values():
+                    if x.richiesta == l.richiesta and x.codice == l.codice:
+                        return x
             if len(self._attesa) >= MAX_CODA:
                 raise OverflowError("servizio molto occupato: riprova tra qualche minuto")
             mie = sum(1 for x in self._lavori.values() if x.codice == l.codice and x.stato in ("coda", "preso"))
@@ -263,6 +272,7 @@ class Coda:
             self._lavori[l.id] = l
             self._attesa.append(l.id)
             self._cond.notify_all()
+            return l
 
     def lavoro(self, lid: str) -> Lavoro | None:
         with self._cond:
@@ -464,9 +474,10 @@ def crea_handler(coda: Coda, chiave_lavoratore: str, github: tuple[str, str] | N
                     if not prompt or len(prompt) > MAX_PROMPT:
                         return self._json({"errore": "prompt non valido"}, HTTPStatus.BAD_REQUEST)
                     l = Lavoro(c, jpeg, prompt, float(d.get("ripetizioni") or 1.1),
-                               max(100, min(int(d.get("lunghezza") or 900), 2000)))
+                               max(100, min(int(d.get("lunghezza") or 900), 2000)),
+                               re.sub(r"[^0-9A-Za-z_-]", "", str(d.get("richiesta") or ""))[:64])
                     try:
-                        coda.aggiungi(l)
+                        l = coda.aggiungi(l)
                     except PermissionError as ex:
                         return self._json({"errore": str(ex)}, HTTPStatus.PAYMENT_REQUIRED)
                     except OverflowError as ex:

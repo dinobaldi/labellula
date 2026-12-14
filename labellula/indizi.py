@@ -36,6 +36,34 @@ PAROLE_NON_LUOGO = {"casa", "centro", "gara", "festa", "prove", "test", "museo",
                     "fiori", "alba", "tramonto", "notte", "luna", "sole", "neve", "campo", "chiesa", "san", "santa",
                     "villa", "castello", "torre", "ponte", "isola", "valle", "bosco", "spiaggia", "inverno",
                     "estate", "primavera", "autunno", "auguri", "amici", "famiglia", "nonni", "zio", "zia"}
+# Marche e dispositivi: «Canon» è anche un comune francese, «Sony» un villaggio... (segnalazione di Luca Salviati)
+MARCHE_E_DISPOSITIVI = {
+    "canon", "nikon", "sony", "fujifilm", "fuji", "olympus", "panasonic", "lumix", "leica", "pentax", "ricoh",
+    "sigma", "hasselblad", "kodak", "minolta", "gopro", "insta360", "dji", "drone", "mavic", "apple", "iphone",
+    "ipad", "pixel", "google", "samsung", "galaxy", "xiaomi", "redmi", "huawei", "honor", "oneplus", "oppo",
+    "motorola", "nokia", "android", "telefono", "cellulare", "smartphone", "phone", "mobile", "fotocamera",
+    "camera", "reflex", "mirrorless", "compatta", "scanner", "scansioni", "screenshot", "screenshots", "raw",
+    "termica", "termiche", "thermal", "webcam", "dashcam"}
+PAROLE_NON_LUOGO |= MARCHE_E_DISPOSITIVI
+# Cartelle che non dicono niente né del luogo né dell'occasione: telefoni, marche, programmi, raccolte generiche
+CARTELLE_GENERICHE = MARCHE_E_DISPOSITIVI | {
+    "iphone", "ipad", "android", "pictures", "picture", "immagini", "immagine", "foto", "photos", "photo", "camera",
+    "camera roll", "camera uploads", "rullino", "rullino foto", "dcim", "apple", "download", "downloads", "scaricati",
+    "whatsapp", "whatsapp images", "whatsapp immagini", "telegram", "telegram images", "instagram", "facebook",
+    "screenshot", "screenshots", "schermate", "varie", "misc", "altro", "altre", "nuova cartella", "new folder",
+    "desktop", "documenti", "documents", "export", "esportate", "backup", "archivio", "famiglia", "family", "album",
+    "download di amazon photos", "amazon photos", "google foto", "google photos", "onedrive", "icloud", "icloud photos",
+    "da sistemare", "da ordinare", "nuove", "vecchie", "jpg", "jpeg", "raw", "heic", "video", "originali", "selezione",
+    "foto telefono", "foto cellulare", "foto drone"}
+
+
+def cartella_generica(nome: str) -> bool:
+    """«iPhone», «100APPLE», «Canon», «Download di Amazon Photos»: nessun luogo e nessuna occasione."""
+    n = re.sub(r"[\d_\-.()]+", " ", nome.lower()).strip()
+    n = re.sub(r"\s+", " ", n)
+    return (not n or n in CARTELLE_GENERICHE
+            or re.fullmatch(r"(apple|canon|nikon|msdcf|pana|fuji|olymp|dji|sony|media|andro|ricoh|pentx|gopro)"
+                            r"(?: [a-z])?", n) is not None)   # cartelle DCIM: «100APPLE», «101_PANA», «DJI_001»
 # reverse_geocoder usa nomi inglesi o locali: nomi italiani di paesi e città, per il confronto con le cartelle
 PAESI = {"IT": "Italia", "CH": "Svizzera", "FR": "Francia", "DE": "Germania", "NL": "Olanda Paesi Bassi",
          "BE": "Belgio", "AT": "Austria", "ES": "Spagna", "PT": "Portogallo", "GB": "Inghilterra Regno Unito Scozia",
@@ -147,10 +175,18 @@ def _pulisci(s: str) -> str:
     return re.sub(r"[_\s]+", " ", s).strip()
 
 
+_RE_UUID = re.compile(r"[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", re.I)
+_RE_ESADECIMALE = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{4,}\b", re.I)
+
+
 def descrizione_nome_file(nome: str) -> str:
     stem = Path(nome).stem
     if _RE_NOME_GENERICO.match(stem):
         return ""
+    # export di Apple Foto e simili: «29F7566D-FB49-4892-9F53-BEB99B34E954_1_102_o» (segnalazione di Luca Salviati)
+    if _RE_UUID.search(stem) or _RE_ESADECIMALE.search(re.sub(r"[_\-]", " ", stem)):
+        pezzi = re.split(r"[\s_\-]+", _RE_UUID.sub(" ", stem))
+        stem = " ".join(x for x in pezzi if len(x) > 1 and not _RE_ESADECIMALE.fullmatch(x))
     _, _, testo = scomponi_cartella(stem)
     testo = re.sub(r"\b(dscf?|dscn|img|imgp|pxl|dji)[\s_\-]*\d+\b", "", testo, flags=re.I)
     testo = re.sub(r"\b\d+\b", "", testo)
@@ -171,7 +207,7 @@ def raccogli(foto: Path, radice: Path | None, data_exif: datetime | None, gps: d
         d, prec, testo = scomponi_cartella(p)
         if d and _ORDINE[prec] >= _ORDINE[ind.precisione_data]:   # vince la più precisa, a pari precisione la più interna
             ind.data_cartella, ind.precisione_data = d, prec
-        if testo:
+        if testo and not cartella_generica(testo):    # «Canon», «Telefono», «iPhone»: né luogo né evento
             ind.cartelle.append(testo)
     ind.nome_file = descrizione_nome_file(foto.name)
     ind.verifica_data = _verifica_data(ind, data_exif)
@@ -220,8 +256,8 @@ def _verifica_luogo(ind: Indizi, gps: dict | None, trovati=()) -> str:
         return f"confermati dal GPS ({vicino})"
     if paese & cartella:
         return f"paese confermato dal GPS ({vicino}); la località precisa della cartella non è verificabile"
-    return (f"il GPS indica {vicino}: il nome della cartella potrebbe indicare l'evento più che il luogo, "
-            "oppure un luogo vicino")
+    return (f"il luogo è quello del GPS ({vicino}), da scrivere con la fonte (dal GPS); il nome della cartella "
+            "indica probabilmente l'evento, non il luogo")
 
 
 # ------------------------------------------------- elenco delle località (offline)

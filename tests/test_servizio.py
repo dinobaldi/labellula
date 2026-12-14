@@ -68,6 +68,50 @@ class TestRelay(unittest.TestCase):
             m.controlla()
         self.assertEqual(self.codici.elenco()[0]["usati"], 2)
 
+    def test_risposta_persa_non_costa_due_volte(self):
+        """Segnalazione di Luca Salviati: la richiesta va in timeout dopo che il servizio l'ha già
+        elaborata. Il cliente ripete la stessa richiesta e riceve la stessa scheda, un solo credito."""
+        codice = self.codici.crea(5, "prova")
+        m = MotoreRemoto(self.url, codice)
+        vero_post, chiamate = requests.post, []
+
+        def post_che_perde_la_prima_risposta(*a, **k):
+            chiamate.append(k["json"]["richiesta"])
+            r = vero_post(*a, **k)
+            if len(chiamate) == 1:
+                raise requests.ReadTimeout("Read timed out (read timeout=120)")
+            return r
+        with mock.patch("labellula.servizio.lavoratore.leggi_gpu", return_value=None), \
+                mock.patch("labellula.motori.requests.post", side_effect=post_che_perde_la_prima_risposta):
+            t = self.lavora_in_sottofondo(1)
+            r = m.descrivi(JPEG, "descrivi")
+            t.join(5)
+        self.assertIn("Commodore", r.testo)
+        self.assertEqual(len(chiamate), 2)
+        self.assertEqual(chiamate[0], chiamate[1])            # stessa richiesta ripetuta
+        self.assertEqual(self.codici.elenco()[0]["usati"], 1)  # un solo credito scalato
+        self.assertEqual(m.crediti, 4)
+
+    def test_rete_sempre_giu(self):
+        m = MotoreRemoto(self.url, "LBL-AAAA-BBBB-CCCC")
+        with mock.patch("labellula.motori.requests.post", side_effect=requests.ConnectionError("giù")), \
+                mock.patch("time.sleep"):
+            with self.assertRaises(ErroreMotore) as e:
+                m.descrivi(JPEG, "x")
+        self.assertIn("4 tentativi", str(e.exception))
+
+    def test_stessa_richiesta_stesso_lavoro(self):
+        codice = self.codici.crea(5, "prova")
+        a = R.Lavoro(codice, JPEG, "p", 1.1, 900, "abc")
+        b = R.Lavoro(codice, JPEG, "p", 1.1, 900, "abc")
+        c = R.Lavoro(codice, JPEG, "p", 1.1, 900, "")
+        self.assertIs(self.srv.coda.aggiungi(a), a)
+        self.assertIs(self.srv.coda.aggiungi(b), a)
+        self.assertIs(self.srv.coda.aggiungi(c), c)            # senza identificativo: lavoro nuovo
+        altro = self.codici.crea(5, "altro")                   # stesso identificativo, altro codice: lavoro nuovo
+        d = R.Lavoro(altro, JPEG, "p", 1.1, 900, "abc")
+        self.assertIs(self.srv.coda.aggiungi(d), d)
+
     def test_codice_sbagliato(self):
         with self.assertRaises(ErroreMotore) as e:
             MotoreRemoto(self.url, "LBL-AAAA-BBBB-CCCC").controlla()

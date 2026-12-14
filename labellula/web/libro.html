@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labellula · Libro</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/svg+xml" href="marchio.svg">
+<style>
+  .lib-main { max-width: 1200px; margin: 0 auto; padding: 0 12px 40px; }
+  .lib-titolo { font-size: 20px; font-weight: 600; margin: 0; }
+  .lib-box { background: var(--carta); border: 1px solid var(--bordo); border-radius: 10px; box-shadow: var(--ombra);
+             padding: 14px 18px; margin: 12px 0; }
+  .lib-box h2 { font-size: 17px; margin: 0 0 8px; font-weight: 600; }
+  .lib-box p { margin: 6px 0; }
+  .riga { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .riga input[type=text] { flex: 1 1 360px; min-width: 0; font-size: 15px; color: var(--testo); }
+  .grande { font-size: 22px; font-weight: 600; }
+  .anno { font-size: 16px; font-weight: 600; margin: 18px 0 6px; border-bottom: 1px solid var(--bordo); padding-bottom: 4px; }
+  .anno small { color: var(--tenue); font-weight: 400; }
+  .foto-libro { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .fl { position: relative; background: var(--carta); border: 1px solid var(--bordo); border-radius: 8px; overflow: hidden; }
+  .fl img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--bordo); cursor: zoom-in; }
+  .fl .n { font-size: 11px; color: var(--tenue); padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fl .togli { position: absolute; top: 4px; right: 4px; border-radius: 50%; width: 28px; height: 28px; padding: 0;
+               background: rgba(0,0,0,.6); color: #fff; border: none; font-size: 15px; }
+  .fl .togli:hover { background: #c62828; }
+  .esito { min-height: 1.4em; }
+  dialog.grande-foto { max-width: 95vw; max-height: 95vh; padding: 0; border: none; background: #000; }
+  dialog.grande-foto img { max-width: 95vw; max-height: 90vh; display: block; }
+  dialog.grande-foto p { color: #ddd; margin: 4px 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="barra">
+  <a class="marchio" href="./" title="Torna alla ricerca" style="text-decoration:none"><img src="marchio.svg" alt="" width="34" height="34">Labellula</a>
+  <h1 class="lib-titolo">📖 Libro</h1>
+  <span class="spazio"></span>
+  <a class="pulsante" href="./">← Torna alla ricerca</a>
+</header>
+
+<main class="lib-main">
+  <section class="lib-box">
+    <h2>Le foto scelte per il libro</h2>
+    <p>Nella ricerca, su ogni foto c'è <b>＋📖</b> (passaci sopra con il mouse) e nella scheda aperta il pulsante <b>＋ Libro</b>:
+      la foto viene <b>copiata</b> nella cartella del libro qui sotto, con la data di scatto davanti al nome, così le foto sono
+      già in ordine. L'originale non si tocca. Gli HEIC dell'iPhone diventano JPG.</p>
+    <p class="grande"><span id="n">0</span> foto nel libro</p>
+    <div class="riga">
+      <label for="cartella"><b>Cartella del libro:</b></label>
+      <input id="cartella" type="text" spellcheck="false" aria-label="Cartella del libro">
+      <button id="b-cambia" type="button" title="Usa questa cartella (per un altro libro basta un'altra cartella)">Usa questa cartella</button>
+      <button id="b-apri" type="button" title="Apri la cartella in Esplora file">📂 Apri la cartella</button>
+    </div>
+    <p class="tenue piccolo">Per fare un altro libro (per esempio uno per figlio) scrivi un'altra cartella: ogni cartella è un libro.
+      Le foto copiate a mano nella cartella contano come le altre. Quelle tolte vanno in <code>_tolte</code>: niente viene cancellato.</p>
+    <p id="esito-cartella" class="esito tenue"></p>
+  </section>
+
+  <section class="lib-box">
+    <h2>Quando hai finito: prepara la stampa</h2>
+    <p>Copia tutte le foto del libro in <code>Da stampare</code>, numerate 001, 002, … in ordine di data: è la cartella da
+      caricare sul sito del fotolibro. Si può rifare quante volte vuoi (la versione precedente va in <code>_tolte</code>).</p>
+    <div class="riga"><button id="b-stampa" class="principale" type="button">🖨 Prepara la stampa</button></div>
+    <p id="esito-stampa" class="esito"></p>
+  </section>
+
+  <section class="lib-box">
+    <h2>Importa la scelta fatta in un «Libro del tempo»</h2>
+    <p>Se hai scelto le foto con <code>_sfoglia.html</code> e premuto «Esporta la scelta» (file <code>scelta_stampa.csv</code>
+      nei Download), scrivi qui la cartella di quel Libro del tempo: le foto scelte vengono copiate in questo libro.
+      Quelle già presenti non si copiano due volte.</p>
+    <div class="riga">
+      <input id="cartella-tempo" type="text" spellcheck="false" placeholder="per esempio E:\Libro del tempo di …" aria-label="Cartella del Libro del tempo">
+      <button id="b-importa" type="button">Importa la scelta</button>
+    </div>
+    <p id="esito-importa" class="esito"></p>
+  </section>
+
+  <section class="lib-box">
+    <h2>Nel libro</h2>
+    <div id="elenco"><p class="tenue">Caricamento…</p></div>
+  </section>
+</main>
+
+<dialog id="grande" class="grande-foto"><img id="grande-img" alt=""><p id="grande-nome"></p></dialog>
+
+<script src="libro.js"></script>
+</body>
+</html>

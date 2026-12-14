@@ -3,6 +3,7 @@
 Questa guida spiega come installare e usare Labellula da zero, passo per passo.
 Va tenuta aggiornata a ogni modifica che cambia l'installazione o l'uso (vedi anche [CHANGELOG](../CHANGELOG.md)).
 
+- [Novità della 0.4.0](#novità-della-040-in-breve)
 - [1. Cosa serve](#1-cosa-serve)
 - [2. Installazione passo passo (anche se non hai mai usato GitHub)](#2-installazione-passo-passo-anche-se-non-hai-mai-usato-github): [Windows](#22-windows-10-e-11), [macOS](#23-macos), [Linux](#24-linux-ubuntu-debian-mint-e-simili)
 - [3. Installazione a mano](#3-installazione-a-mano)
@@ -18,6 +19,16 @@ Va tenuta aggiornata a ogni modifica che cambia l'installazione o l'uso (vedi an
 - [12. Modulo volti (facoltativo)](#12-modulo-volti-facoltativo)
 - [13. Catalogazione per musei e archivi: schede ICCD F e PST](#13-catalogazione-per-musei-e-archivi-schede-iccd-f-e-pst)
 - [14. Elaborazione remota e altri motori](#14-elaborazione-remota-e-altri-motori)
+
+## Novità della 0.4.0, in breve
+
+- **Famiglia** (pulsante 👪): albero genealogico con domande guidate, «Chi è?» per dare un nome ai volti, «Controlla» per i casi dubbi; nelle schede e nella ricerca le persone con nome, parentela ed età alla data della foto («Persone riconosciute: Marco (figlio, 9 anni)»). Tutto in locale, facoltativo, senza scheda video (§12).
+- **📖 Libro**: una cartella di appoggio per il fotolibro, con le foto scelte dalla ricerca copiate e numerate per la stampa; le originali non si toccano (§12).
+- **Filtro «Strumento»**: le foto per telefono, fotocamera, telescopio, drone, scanner…, con un'icona e il modello preciso (§5).
+- **Ordine dei risultati** (pertinenza, data, nome, cartella, nitidezza, risoluzione) e **archivio in uso** sempre visibile (§5).
+- **Schede più rapide e più ricche (prompt v6)**: luogo, occasione, persone e dati tecnici li scrive il processore senza scheda video, il modello solo descrizione e parole chiave (circa 30% di tempo in meno); sezione **SOGGETTI** con razze, fiori, uccelli, auto, computer d'epoca riconosciuti in locale. Le schede vecchie si convertono senza rifarle (§7).
+- **Dalle prove di Luca Salviati**: schede video da 8 GB e Mac Apple Silicon provati e supportati, elaborazione remota che non perde schede né crediti se la rete cade, cartelle come «Canon» o «Apple» non più scambiate per luoghi, foto termiche riconosciute, ambiente `.venv` anche su Windows (§1).
+- **Versione e aggiornamenti**: la versione è in fondo alla pagina e in ogni scheda; la pagina avvisa quando ne esce una nuova (§9).
 
 ## Novità della 0.3.0, in breve
 
@@ -37,14 +48,37 @@ Va tenuta aggiornata a ogni modifica che cambia l'installazione o l'uso (vedi an
 
 | | Minimo | Consigliato | Provato |
 |---|---|---|---|
-| Sistema | Windows 10/11, macOS 13+, Linux | | Windows 11 pulito, Linux, macOS Intel (26/11/2026) |
-| Scheda video | NVIDIA con 8 GB, o Mac Apple Silicon con 16 GB di memoria | NVIDIA con 12 GB o più | RTX 3080 Ti 12 GB |
+| Sistema | Windows 10/11, macOS 13+, Linux | | Windows 11 pulito, Linux, macOS Intel (26/11/2026), macOS 27 su Mac M2 Pro (09/12/2026) |
+| Scheda video | NVIDIA con 8 GB (e 16 GB di RAM), o Mac Apple Silicon con 16 GB di memoria | NVIDIA con 12 GB o più | RTX 3080 Ti 12 GB, RTX 4070 Ti 12 GB, Quadro RTX 4000 8 GB, Mac M2 Pro 16 GB |
 | Spazio su disco | ~10 GB per i modelli, più ~1 KB per scheda | SSD | |
 | Software | Python 3.10+, Ollama | Git, exiftool | Python 3.11, Ollama 0.40 |
 
 Tempi misurati su RTX 3080 Ti: **~6 s a foto con il prompt v5**, cioè circa 600 foto all'ora (480 se la GPU lavora
 al massimo l'80% del tempo, come fa l'elaborazione remota).
 Senza scheda video Ollama funziona lo stesso, ma è molto più lento: adatto solo per provare poche foto.
+
+### Prove su altri computer
+
+Prove di **Luca Salviati** (09–10/12/2026) sulla 0.3.1, sempre con lo stesso gruppo di 28 foto vere e miste
+(JPG, HEIC di iPhone, PNG, foto notturne, fototrappola, drone con foto termiche), modello `qwen3-vl:8b-instruct`:
+
+| Computer | Memoria usata | Prova (`prova`) | Media sulle 28 foto | Esito |
+|---|---|---:|---:|---|
+| MacBook Pro M2 Pro, 16 GB, macOS 27 (Ollama sul Mac) | 6,3 GB, 100% scheda video (Metal) | 21–23 s | **43 s** | 28/28 |
+| PC Windows con Quadro RTX 4000 **8 GB**, Ryzen 9 3950X, 128 GB di RAM (Ollama in rete) | 7,66 GB su 8, 80% scheda video e 20% processore | 22 s | **27 s** | 28/28 |
+| Mini PC Linux senza scheda video, Ryzen 5 PRO 4650GE, 12 core virtuali, 28 GB di RAM | 7,1 GB di RAM, solo processore | 139 s | **5 min 14 s** | 27/28 (1 timeout al primo avvio a freddo, corretto nella 0.4.0) |
+| Elaborazione remota a crediti (RTX 3080 Ti + RTX 4070 Ti) | nessuna sul PC | — | **15 s** (mediana 10 s) | 24/28 (4 timeout di rete, corretti nella 0.4.0) |
+
+Cosa dicono:
+- **8 GB di memoria video bastano** per il modello pieno, se il PC ha almeno 16 GB di RAM: una parte del modello
+  va nella RAM e si perde poco (27 s a foto). Con giochi o programmi di grafica aperti la scheda è al limite.
+  Dalla 0.4.0 la verifica lo consiglia da sola.
+- Un **Mac Apple Silicon da 16 GB** funziona al primo colpo con `sh tools/installa.sh`, anche con Python 3.14;
+  è circa la metà più lento di una scheda NVIDIA (43 s a foto, circa 12 ore per 1.000 foto).
+- **Senza scheda video** si descrive davvero, ma servono circa 5 minuti a foto: va bene per poche decine di foto.
+  Per un archivio meglio la GPU di un altro computer (§3bis) o l'elaborazione remota (§14).
+- Fino alla 0.3.1 `prova` misurava due volte la stessa foto e dava tempi circa la metà di quelli veri:
+  dalla 0.4.0 misura su tre foto diverse.
 **Se non hai una GPU adatta**, la descrizione delle foto è troppo lenta per un archivio vero: usa la GPU di un altro computer della rete (§3bis) oppure l'elaborazione remota a crediti (§14), che sostiene ctrlalt.museum. La ricerca invece funziona su qualsiasi PC, anche un portatile da 16 GB senza scheda video.
 
 ## 2. Installazione passo passo (anche se non hai mai usato GitHub)
@@ -67,6 +101,7 @@ Puoi spostare la cartella dove vuoi (per esempio in Documenti): basta farlo **pr
    - Se Windows mostra «Windows ha protetto il PC», clicca **Ulteriori informazioni** › **Esegui comunque**. Se chiede «Impossibile verificare l'autore», clicca **Esegui**. Succede con tutti i programmi scaricati da internet senza firma digitale.
    - Perché non lanciare direttamente `tools\installa.ps1`? Windows blocca gli script PowerShell scaricati da internet («l'esecuzione di script è disabilitata»). `Installa-Windows.cmd` dà il permesso solo a questa installazione, senza cambiare le impostazioni di sicurezza del PC.
 3. Rispondi alle domande con **S** (sì) o **N** (no) e Invio. Se manca Python, l'installatore propone di installarlo.
+   Le librerie vanno in un ambiente separato (cartella `.venv` dentro Labellula), come su macOS e Linux: il Python del PC non viene toccato.
 4. Alla fine trovi **Labellula** sul desktop e si apre la pagina di ricerca.
 
 ### 2.3 macOS
@@ -113,13 +148,14 @@ L'installatore chiede conferma prima di ogni cosa che scarica o installa:
 | Hardware | Verdetto | Modello |
 |---|---|---|
 | NVIDIA con 11 GB o più (RTX 3060 12 GB, 3080 Ti, 4070…) | adatto | `qwen3-vl:8b-instruct` (6,2 GB) |
-| NVIDIA con 6–11 GB (RTX 3060 Ti 8 GB, 4060…) | al limite | `qwen3-vl:4b-instruct` (3,3 GB), schede meno ricche |
+| NVIDIA con 8–11 GB e almeno 16 GB di RAM (RTX 3060 Ti, 4060, Quadro RTX 4000…) | adatto | `qwen3-vl:8b-instruct`, una parte nella RAM: un po' più lento |
+| NVIDIA con 6–8 GB e poca RAM | al limite | `qwen3-vl:4b-instruct` (3,3 GB), schede meno ricche |
 | Mac Apple Silicon (M1–M4) con 16 GB o più | adatto | `qwen3-vl:8b-instruct` |
 | Mac Apple Silicon con 8 GB | al limite | `qwen3-vl:4b-instruct` |
 | AMD Radeon recente con 8 GB o più (Windows o Linux con ROCm) | da provare | dipende dalla prova |
 | Mac con processore Intel (anche con Radeon), schede con meno di 6 GB, nessuna GPU | non adatto | nessun download: elaborazione remota |
 
-Inoltre servono almeno 8 GB di RAM e lo spazio per i modelli più 2 GB di margine. Le soglie sono prudenti: decide la **prova di velocità** (`python -m labellula prova`), che descrive davvero una foto e dice quante ore servono per 1.000 e per 10.000 foto. Riferimento: RTX 3080 Ti, 5,2 s a foto.
+Inoltre servono almeno 8 GB di RAM e lo spazio per i modelli più 2 GB di margine. Le soglie sono prudenti: decide la **prova di velocità** (`python -m labellula prova`), che descrive davvero tre foto diverse e dice quante ore servono per 1.000 e per 10.000 foto. Riferimenti: RTX 3080 Ti 5,2 s a foto, Quadro RTX 4000 8 GB 27 s, Mac M2 Pro 16 GB 43 s (§1).
 
 Il risultato resta in `dati/hardware.json` e si vede anche nella pagina, nella finestra **＋ Descrivi foto**.
 
@@ -131,10 +167,12 @@ Il risultato resta in `dati/hardware.json` e si vede anche nella pagina, nella f
 # Python 3.10+ da https://www.python.org/downloads/ (spunta "Add python.exe to PATH")
 # Ollama da https://ollama.com/download
 cd labellula
+python -m venv .venv                          # ambiente separato, come fa l'installatore
+.venv\Scripts\activate
 python -m pip install -r requirements.txt
 python -m labellula verifica --configura      # dice se il PC è adatto e quale modello usare
 python -m labellula modelli                   # scarica solo i modelli adatti
-python -m labellula prova                     # velocità vera su una foto di esempio
+python -m labellula prova                     # velocità vera su tre foto di esempio
 python -m labellula server
 ```
 exiftool (facoltativo) da <https://exiftool.org/>, rinominato `exiftool.exe` e messo nel PATH.
@@ -229,6 +267,10 @@ Anche la pagina web può cambiare `archivio.radice` (pulsante **Imposta come arc
 5. Cerca. Clic su una foto: scheda completa, **Foto simili**, **Stessa cartella**, **Copia scheda**, **Correggi**; frecce ← → per scorrere.
 6. **Chiedi**: scrivi una domanda nel campo di ricerca («quando siamo stati a Torino?») e premi **Chiedi** (§6).
 7. Filtri: **Risoluzione** (fino a 1, 1–3, 3–6, 6–10, oltre 10 megapixel) e **Nitidezza** (nitide, poco nitide, sfocate o mosse: una stima indicativa) aiutano a scegliere le foto migliori da pubblicare o da riacquisire.
+   **Strumento** (0.4.0) raggruppa le foto per ciò che le ha scattate, letto dai dati EXIF: 📱 telefoni e tablet, 📷 fotocamere,
+   🔭 telescopi, 🚁 droni, 🎥 action cam, 🖨️ scanner, 🌡️ termocamere. Si sceglie un modello preciso («📱 Apple iPhone 12 Pro Max»)
+   o tutto un tipo («Tutti: telefoni e tablet»); nella scheda la riga **Strumento** è un pulsante che mostra tutte le foto
+   di quello strumento. I nomi vengono ripuliti («NIKON CORPORATION NIKON D750» → «Nikon D750»).
 8. Altri strumenti: **Solo da verificare** (schede con dubbi del modello), **☆ Salva ricerca**, **Esporta CSV**, **?** per l'aiuto.
 9. **Chiudere.** Quando chiudi il browser, Labellula si chiude da sola dopo 3 minuti (se non sta descrivendo foto).
    Per chiuderla subito: **⏻ Chiudi Labellula** in fondo alla pagina. Si riapre con l'icona sul desktop. Con l'accesso
@@ -307,6 +349,34 @@ Generato con: qwen3-vl:8b-instruct (prompt v5.5)
 - Con il profilo «museo» c'è anche la sezione **OGGETTO** con la terminologia catalografica (§13).
 - Due foto con lo stesso nome ed estensione diversa nella stessa cartella (`IMG_1.jpg`, `IMG_1.png`) condividono il nome della scheda: oggi la seconda viene saltata e segnalata.
 
+### Chi scrive cosa (0.4.0, prompt v6)
+
+Dalla 0.4.0 la scheda è scritta a due mani. Quello che si può ricavare senza scheda video lo calcola **il processore**; al modello resta solo ciò che richiede di «guardare» la foto.
+
+| Sezione | Chi la scrive |
+|---|---|
+| LUOGO E PERIODO | processore: GPS, EXIF, nomi di cartelle e file (con la fonte) |
+| OCCASIONE | processore: il nome della cartella |
+| SOGGETTI | processore: cosa c'è nella foto e, se si riconosce, quale (SigLIP, in locale) |
+| PERSONE | processore: quanti volti riconoscibili (OpenCV YuNet, in locale) |
+| ASPETTI FOTOGRAFICI | processore: selfie, ritratto, gruppo, panoramica, notturna, flash, formato, qualità, esposizione |
+| piè di pagina tecnico | processore: EXIF, misure, hash, indizi dalle cartelle |
+| TITOLO, DESCRIZIONE, TESTI VISIBILI, CATEGORIA, PAROLE CHIAVE, OGGETTO, DUBBI | modello (scheda video, altro PC o elaborazione remota) |
+
+- Senza scheda video la parte del processore basta già per cercare per data, luogo, occasione e numero di persone: `python -m labellula.processore [cartelle]` (circa 9 foto al secondo con 12 processi; nessun modello, nessun dato fuori dal computer).
+- Le due parti si scrivono in momenti diversi e in qualunque ordine: ognuno crea la scheda se manca, compila solo le proprie sezioni e salta la foto se la sua parte c'è già. Un file `.lock` accanto alla scheda evita che si scrivano insieme.
+- Ogni parte si firma nel piè di pagina: «Analizzato con: processore (…; analisi a3) · Labellula 0.4.0» e «Generato con: qwen3-vl:8b-instruct (prompt v6.0) · Labellula 0.4.0»; la riga «Labellula:» dice l'ultima versione che ha scritto la scheda.
+- Le schede delle versioni precedenti (prompt v3, v4, v5) restano valide: il processore aggiunge solo le sezioni che mancano; quando il modello le riscrive con la v6, la parte del processore viene ricalcolata. Le schede corrette a mano non si toccano mai.
+- **Convertire le schede vecchie senza rifare le descrizioni**: `python -m labellula.processore [cartelle] --converti --copia CARTELLA`. Titolo, descrizione, testi, categoria, parole chiave e dubbi restano quelli del modello; luogo, occasione, persone, aspetti e dati tecnici li ricalcola il processore. La vecchia sezione PERSONE (chi c'è e cosa fa) passa in fondo alla DESCRIZIONE, così non si perde. La scheda prende la riga «Convertita: da prompt v5.5 a v6 …»; in `--copia` resta la scheda com'era, con lo stesso percorso. `--prova` conta soltanto. Le schede corrette a mano non si toccano.
+- OCCASIONE usa la cartella più interna che dica qualcosa: le cartelle generiche («iPhone», «Download», «WhatsApp Images», «100APPLE», «Famiglia»…) non sono occasioni.
+- **SOGGETTI** (dalla 0.4.0): il processore guarda la foto con SigLIP, un piccolo modello che confronta l'immagine con delle frasi, e scrive cosa c'è: «cane (Beagle); fiori (girasole, probabile); spiaggia». Funziona in due passi: lo **smistatore** riconosce circa 30 classi (cane, gatto, uccello, fiori, alberi, auto, moto, mezzi da lavoro, computer, calcolatrici e macchine da scrivere, aereo, barca, treno, spiaggia, montagna, tramonto, chiesa, documento…) e solo per le classi trovate si apre il **pacchetto** con i nomi precisi (razze di cani e gatti, fiori, alberi, uccelli, insetti, marche e modelli di auto e moto, carrelli elevatori e mezzi da cantiere, computer d'epoca, calcolatrici, macchine da scrivere e da ufficio). Il nome si scrive solo se prevale sugli altri; «probabile» se non è sicuro. Per computer, macchine da ufficio, auto e moto (molti modelli simili) serve più sicurezza e il nome resta sempre «probabile».
+  - Gira solo sul processore, senza scheda video: circa 0,1–0,2 s per foto e 210 MB di modelli, scaricati una volta sola nella cartella dei modelli (con verifica sha256). Sul 3080 Ti, con 6 processi, da 2,3 a 1,4 foto al secondo.
+  - I soggetti entrano nella ricerca insieme alle parole chiave. Gli screenshot si saltano.
+  - Per ogni foto si conserva il «vettore» SigLIP (1,5 KB) in `vettori-soggetti.sqlite` nella cartella dei dati (`--vettori FILE` per cambiarlo): servirà per cercare foto simili e per riconoscere nuovi soggetti senza riaprire le foto.
+  - Si spengono con `soggetti: attivi: false` nel config o con `--senza-soggetti`.
+- Il modello scrive circa il 30% in meno: sullo stesso PC una foto passa da circa 11 a circa 8 secondi.
+- `prompt: "v5"` nel config vale ora v6 (la scheda divisa); per tornare alla scheda scritta tutta dal modello usa `prompt: "v5.5"`.
+
 ## 8. Dare buoni nomi alle cartelle
 
 Il modello legge i nomi delle cartelle e Labellula li **verifica** prima di passarglieli:
@@ -318,18 +388,31 @@ Il modello legge i nomi delle cartelle e Labellula li **verifica** prima di pass
 
 Esempi efficaci: `2024/2024-08-11 vacanza Olanda Belgio Francia/2024-08-23 Ginevra/`, `2022-03-19 gara ciclistica Milano Sanremo`.
 I nomi che nessun elenco conosce (`Casa`, il nome di un'azienda) si spiegano in `luoghi_noti`.
+Lo stesso vale per i **paesi con meno di 1.000 abitanti**, che l'elenco offline non contiene: per esempio
+`"Fototrappola Gentè": "Genté, Charente, Francia"`.
+
+Le cartelle che non dicono né il luogo né l'evento vengono ignorate (ne resta solo l'eventuale data): marche e
+dispositivi (`Canon`, `Nikon`, `Apple`, `iPhone`, `Pixel`, `DJI`, `Drone`, `Telefono`), cartelle dei programmi
+(`DCIM`, `100APPLE`, `Screenshots`, `WhatsApp Images`, `Download di Amazon Photos`) e raccolte generiche
+(`Varie`, `Backup`, `Famiglia`). Prima una cartella `Canon` poteva essere scambiata per il comune francese di Canon.
+I nomi dei file esportati da Apple Foto (`29F7566D-FB49-…_1_102_o.jpeg`) non vengono più presi per descrizioni.
 
 ## 9. Aggiornare Labellula
 
 ```powershell
 cd labellula
 git pull
-python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements.txt    # senza .venv (installazioni fino alla 0.3): python -m pip …
 ```
 Oppure scarica di nuovo lo ZIP e rilancia l'installatore: `config.yaml`, schede e indice restano.
 Su Linux e macOS `sh avvia-labellula.sh` aggiorna da solo le librerie quando servono. L'indice di ricerca, se la versione nuova lo richiede, si ricostruisce da solo al primo avvio.
 
 Le schede già scritte restano valide. Per applicare il prompt nuovo: **＋ Descrivi foto** › spunta **Aggiorna le schede fatte con un prompt più vecchio**, oppure `python -m labellula descrivi --aggiorna` (le schede corrette a mano non vengono mai riscritte).
+
+### Che versione ho? Ci sono aggiornamenti?
+- La versione in uso è scritta in fondo alla pagina («Labellula 0.3.1»), nella prima riga del registro del server e con `python -m labellula --version`. Ogni scheda riporta anche la versione che l'ha scritta (riga «Labellula:» in fondo).
+- Una volta al giorno Labellula chiede a GitHub qual è l'ultima versione pubblicata: se è più nuova, la pagina lo dice con il link alle novità. A GitHub arriva solo la richiesta, nessun dato su foto o schede. Per spegnere il controllo: `aggiornamenti.controlla: false` in `config.yaml`.
+- Come leggere i numeri: **0.3.x** sono correzioni e piccole aggiunte, si aggiorna senza pensarci; **0.4** porta funzioni nuove: conviene leggere le [novità](../CHANGELOG.md) prima di aggiornare.
 
 ## 10. Problemi frequenti
 
@@ -360,13 +443,59 @@ Le schede già scritte restano valide. Per applicare il prompt nuovo: **＋ Desc
   - Il collegamento nella rete di casa non è cifrato (http): non usarlo su reti pubbliche e non aprire la porta 8765 verso internet.
   - La prima volta il firewall di Windows o macOS chiede il permesso: consentilo sulle reti **private**.
 - `config.yaml`, gli indici (`dati/`), le schede e i registri dei volti sono esclusi da Git.
+- L'unico contatto verso internet in uso locale è il controllo degli aggiornamenti, una volta al giorno, verso GitHub (§9): nessun dato su foto o schede; si spegne con `aggiornamenti.controlla: false`.
 
-## 12. Modulo volti (facoltativo)
+## 12. Famiglia: volti, albero genealogico e parentele (0.4.0)
 
-Il riconoscimento dei volti è un modulo separato, spento di default, **non ancora incluso in questa versione**.
-Quando c'è, la ricerca legge il registro `labellula_identita.json` nella radice dell'archivio se `volti.attivo: true`.
-Attenzione alle licenze: alcuni pesi pre-addestrati per i volti sono solo per uso non commerciale (vedi [licenze](LICENZE.md)).
-I dati biometrici sono dati particolari secondo il GDPR (art. 9): restano sempre sul tuo PC.
+Dalla pagina di ricerca, il pulsante **👪 Famiglia** apre la sezione per riconoscere le persone di famiglia nelle foto.
+Tutto avviene sul tuo PC, usando solo il processore (OpenCV, modelli YuNet e SFace di OpenCV Zoo, circa 40 MB
+scaricati la prima volta). I passi:
+
+1. **Cerca i volti nelle foto**: Labellula guarda tutte le foto dell'archivio e annota dove sono i volti.
+   Con decine di migliaia di foto ci vogliono ore; si può fermare e riprendere, le foto già viste vengono saltate.
+2. **Le persone**: domande guidate, una alla volta: tu, il coniuge, i figli, i genitori (tuoi e del coniuge),
+   fratelli e sorelle, i nonni e altre persone (zii, cugini, amici). Basta nome e anno di nascita (o la data
+   precisa). Ne esce l'albero di famiglia, in due viste: **🌳 Albero**, il grafico con le linee che uniscono
+   genitori e figli e le coppie (si ingrandisce e rimpicciolisce con − e ＋, parte centrato su di te), ed
+   **☰ Elenco**, le carte per generazione. Un clic su una persona (o Invio) per correggerla, aggiungere
+   legami, vedere e togliere i suoi volti confermati.
+3. **Chi è?**: i volti che si somigliano e ricorrono in più cartelle vengono mostrati a gruppi; tu dici chi è.
+   Un clic su un volto lo esclude dal gruppo. «Non è di famiglia» segna gli estranei (si possono rivedere).
+4. **Controlla**: Labellula riconosce tutti nell'archivio e ti mostra i volti di cui è meno sicura («È Paolo?»).
+5. **Aggiorna le schede**: in fondo a ogni scheda va la riga
+   «Persone riconosciute: Paolo (figlio, 9 anni); Anna (moglie, 43 anni)», con la parentela rispetto a te e l'età
+   alla data della foto. La ricerca trova per nome e per parentela, e il filtro «Persona» vale a ogni età.
+   Si può rifare quando vuoi: le schede si aggiornano, non si duplicano. Le foto non vengono mai toccate.
+
+Albero (`albero.json`), conferme (`conferme.json`) e volti (`volti.sqlite`) stanno nella cartella `volti.cartella_db`
+di `config.yaml` (se vuota, `dati/volti`), con copie automatiche `.bak` a ogni modifica. I nomi delle persone
+riconosciute vanno anche nel registro `labellula_identita.json` nella radice dell'archivio.
+I volti sono dati biometrici, dati particolari secondo il GDPR (art. 9): restano sempre sul tuo PC e non partono
+mai, neanche con l'elaborazione remota o con l'Ollama di un altro computer. La sezione Famiglia non usa la rete
+(solo lo scaricamento dei due modelli da GitHub, la prima volta). La pagina lo ricorda con un avviso, che si
+chiude con «Ho capito» e si riapre da «Privacy dei volti» in fondo alla pagina.
+
+**Requisiti.** Non serve una scheda video, e la sezione Famiglia è inclusa nella versione gratuita. Bastano un PC
+con 4 GB di memoria e un processore di questi anni. La ricerca dei volti usa metà dei core del processore e fa
+qualche foto al secondo: su un PC da tavolo con 16 core circa 9 foto al secondo, su un portatile con 4 core
+qualche foto al secondo. Con decine di migliaia di foto conviene lasciarla lavorare una notte; le volte successive
+guarda solo le foto nuove.
+
+**Nomi nella ricerca.** «Aggiorna le schede» scrive i nomi solo nelle schede che esistono già, cioè nelle foto già
+descritte. Albero, «Chi è?» e «Controlla» funzionano anche senza schede. Per cercare per nome tutte le foto, però,
+prima vanno descritte: con una scheda video, con l'Ollama di un altro PC o con l'elaborazione remota. Quest'ultima
+riceve la foto per descriverla, ma non riconosce nessuno: le istruzioni le vietano di dare nomi alle persone.
+
+**Foto di altre persone.** Per le foto della propria famiglia vale l'uso personale. Chi cataloga foto di altre
+persone (un'associazione, un archivio, un museo) deve prima avere il loro consenso. Per cancellare albero, conferme
+e volti basta eliminare la cartella `volti.cartella_db`.
+
+### 📖 Libro: la cartella di appoggio del fotolibro
+
+Il pulsante **📖 Libro** (con il numero di foto scelte) apre `libro.html`. Nella ricerca, passando sopra una foto compare **＋📖**, e nella scheda aperta c'è **＋ Libro**: la foto viene **copiata** nella cartella del libro con data e ora di scatto all'inizio del nome, così la cartella è già in ordine. Gli HEIC diventano JPG; l'originale non si tocca.
+- La cartella si sceglie nella pagina (`libro.cartella` nel config; predefinita Documenti/«Libro - foto scelte»); non può mai stare dentro l'archivio delle foto. Ogni cartella è un libro; contano anche le foto copiate a mano.
+- Le foto tolte vanno in `_tolte` (non si cancella niente). **Prepara la stampa** copia tutto in «Da stampare», numerato 001, 002… in ordine di data, pronto per il sito del fotolibro.
+- **Importa la scelta** aggiunge le foto scelte nella pagina `_sfoglia.html` di un Libro del tempo (`scelta_stampa.csv`).
 
 ## 13. Catalogazione per musei e archivi: schede ICCD F e PST
 

@@ -51,6 +51,21 @@ if (-not $python) {
     }
 }
 Write-Host "Python: $python"
+# Ambiente separato .venv, come su macOS e Linux: le librerie di Labellula non toccano il Python del PC
+# (segnalazione di Luca Salviati). Se non si riesce a crearlo si usa il Python del PC, come prima.
+$venvPython = Join-Path $radice ".venv\Scripts\python.exe"
+if (-not (Test-Path $venvPython)) {
+    & $python -m venv (Join-Path $radice ".venv")
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $venvPython)) {
+        Remove-Item -Recurse -Force (Join-Path $radice ".venv") -ErrorAction SilentlyContinue
+        Write-Host "ATTENZIONE: non riesco a creare l'ambiente .venv, uso il Python del PC." -ForegroundColor Yellow
+    }
+}
+if (Test-Path $venvPython) {
+    $python = $venvPython
+    Write-Host "Ambiente separato: $python"
+    & $python -m pip install --disable-pip-version-check -q --upgrade pip
+}
 & $python -m pip install --disable-pip-version-check -q -r requirements.txt
 if ($LASTEXITCODE -ne 0) { Write-Host "Installazione delle librerie non riuscita." -ForegroundColor Red; exit 1 }
 Write-Host "Librerie installate."

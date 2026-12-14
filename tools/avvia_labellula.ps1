@@ -27,8 +27,18 @@ function Stato-Porta($p) {
     return "nostra"
 }
 
+# Un server di questa cartella già partito (per esempio mentre ricostruisce l'indice dopo un aggiornamento)
+# non è ancora in ascolto: non se ne avvia un secondo, si aspetta quello.
+function Server-In-Avvio {
+    Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*labellula*server*" -and $_.CommandLine -like "*$config*" } |
+        Select-Object -First 1
+}
+
 $porta = $null
-foreach ($p in 8765..8775) {
+$gia = Server-In-Avvio
+if ($gia -and $gia.CommandLine -match '--porta\s+(\d+)') { $porta = [int]$Matches[1] }
+foreach ($p in $(if ($porta) { @() } else { 8765..8775 })) {
     $s = Stato-Porta $p
     if ($s -eq "nostra" -or $s -eq "libera") { $porta = $p; break }
     if ($s -eq "vecchia") {
@@ -49,12 +59,38 @@ if (-not $porta) {
 $indirizzo = "http://localhost:$porta/"
 
 if ((Stato-Porta $porta) -ne "nostra") {
-    $python = (Get-Command python -ErrorAction Stop).Source
-    New-Item -ItemType Directory -Force $dati | Out-Null
-    Start-Process -WindowStyle Hidden -WorkingDirectory $radice -FilePath $python `
-        -ArgumentList @("-m", "labellula", "server", "--config", "`"$config`"", "--porta", "$porta", "--non-aprire") `
-        -RedirectStandardOutput (Join-Path $dati "server.log") -RedirectStandardError (Join-Path $dati "server_errori.log")
-    for ($i = 0; $i -lt 60 -and (Stato-Porta $porta) -ne "nostra"; $i++) { Start-Sleep -Milliseconds 500 }
+    $server = Server-In-Avvio
+    if (-not $server) {
+        $python = Join-Path $radice ".venv\Scripts\python.exe"      # ambiente dell'installatore, se c'è
+        if (-not (Test-Path $python)) { $python = (Get-Command python -ErrorAction Stop).Source }
+        New-Item -ItemType Directory -Force $dati | Out-Null
+        $server = Start-Process -WindowStyle Hidden -WorkingDirectory $radice -FilePath $python -PassThru `
+            -ArgumentList @("-m", "labellula", "server", "--config", "`"$config`"", "--porta", "$porta", "--non-aprire") `
+            -RedirectStandardOutput (Join-Path $dati "server.log") -RedirectStandardError (Join-Path $dati "server_errori.log")
+        $pid_server = $server.Id
+    } else {
+        $pid_server = $server.ProcessId
+    }
+    # Di solito risponde in pochi secondi. Dopo un aggiornamento ricostruisce l'indice di ricerca e, con molte
+    # schede o un disco lento, può volerci parecchio: si avvisa una volta (senza bloccare) e si aspetta
+    # finché il server è vivo, fino a 2 ore.
+    $avvisato = $false
+    $t0 = Get-Date
+    while ((Stato-Porta $porta) -ne "nostra") {
+        if (-not (Get-Process -Id $pid_server -ErrorAction SilentlyContinue)) { break }
+        if (((Get-Date) - $t0).TotalHours -gt 2) { break }
+        if (-not $avvisato -and ((Get-Date) - $t0).TotalSeconds -gt 15) {
+            $msg = "Labellula sta preparando l'indice di ricerca (succede al primo avvio e dopo un aggiornamento).`n`n" +
+                   "Con molte foto può richiedere diversi minuti: il browser si aprirà da solo quando è pronto.`n" +
+                   "Non serve cliccare di nuovo l'icona."
+            $cmd = "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('" +
+                   ($msg -replace "'", "''") + "', 'Labellula') | Out-Null"
+            $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+            Start-Process -WindowStyle Hidden powershell -ArgumentList "-NoProfile -EncodedCommand $enc"
+            $avvisato = $true
+        }
+        Start-Sleep -Milliseconds 1000
+    }
     if ((Stato-Porta $porta) -ne "nostra") {
         Add-Type -AssemblyName PresentationFramework
         [System.Windows.MessageBox]::Show("Labellula non si è avviata. Guarda $dati\server_errori.log", "Labellula") | Out-Null

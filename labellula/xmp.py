@@ -27,6 +27,18 @@ def _alt(valore: str, lingua: str) -> str:
             f'<rdf:li xml:lang="{lingua}">{escape(valore)}</rdf:li></rdf:Alt>')
 
 
+def persone_ritratte(s) -> list[str]:
+    """I nomi certi da «Persone riconosciute: Marco Rossi (figlio, 9 anni); Paolo (figlio, probabile)» nel piè di
+    pagina della scheda (scritta da `volti persone`). Le probabili non vanno nell'XMP: lì un nome è un'affermazione."""
+    riga = (getattr(s, "piede", None) or {}).get("Persone riconosciute", "")
+    out = []
+    for pezzo in riga.split(";"):
+        nome, _, det = pezzo.strip().partition(" (")
+        if nome and "probabile" not in det:
+            out.append(nome)
+    return out
+
+
 def componi(s, lingua: str = "it") -> str:
     parole = [p.strip() for p in (s.parole_chiave or "").split(",") if p.strip()]
     if s.categoria and s.categoria not in parole:
@@ -45,6 +57,10 @@ def componi(s, lingua: str = "it") -> str:
         campi.append(f"<Iptc4xmpCore:Location>{escape(s.luogo)}</Iptc4xmpCore:Location>")
     if alt:
         campi.append(f"<Iptc4xmpCore:AltTextAccessibility>{_alt(alt, lingua)}</Iptc4xmpCore:AltTextAccessibility>")
+    persone = persone_ritratte(s)
+    if persone:
+        campi.append("<Iptc4xmpExt:PersonInImage><rdf:Bag>" + "".join(f"<rdf:li>{escape(p)}</rdf:li>" for p in persone)
+                     + "</rdf:Bag></Iptc4xmpExt:PersonInImage>")
     if s.modello:
         campi.append(f"<xmp:CreatorTool>{FIRMA} ({escape(s.modello)})</xmp:CreatorTool>")
     else:
@@ -56,7 +72,8 @@ def componi(s, lingua: str = "it") -> str:
             '    xmlns:dc="http://purl.org/dc/elements/1.1/"\n'
             '    xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n'
             '    xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"\n'
-            '    xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">\n   '
+            '    xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"\n'
+            '    xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">\n   '
             + "\n   ".join(campi) +
             '\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end="w"?>\n')
 

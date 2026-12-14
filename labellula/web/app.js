@@ -3,8 +3,8 @@
 
 const $ = (id) => document.getElementById(id);
 const stato = { filtri: {}, pagina: 1, totale: 0, risultati: [], aperta: -1, info: {}, simili: null };
-const CAMPI = ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza", "cartella", "verificare"];
-const NOMI_FILTRI = { categoria: "categoria", anno_da: "dal", anno_a: "al", persona: "persona", risoluzione: "risoluzione", nitidezza: "nitidezza",
+const CAMPI = ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "strumento", "risoluzione", "nitidezza", "ordine", "cartella", "verificare"];
+const NOMI_FILTRI = { categoria: "categoria", anno_da: "dal", anno_a: "al", persona: "persona", strumento: "strumento", risoluzione: "risoluzione", nitidezza: "nitidezza",
   cartella: "cartella", verificare: "da verificare" };
 
 function esc(s) {
@@ -80,13 +80,13 @@ function qualita(mp, nit) {
 // ------------------------------------------------------------------ form e indirizzo
 function leggiForm() {
   const f = {};
-  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza"]) f[c] = $(c).value.trim();
+  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "strumento", "risoluzione", "nitidezza", "ordine"]) f[c] = $(c).value.trim();
   f.cartella = stato.filtri.cartella || "";
   f.verificare = $("verificare").checked ? "1" : "";
   return f;
 }
 function scriviForm(f) {
-  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza"]) $(c).value = f[c] || (c === "modo" ? "misto" : "");
+  for (const c of ["q", "modo", "categoria", "anno_da", "anno_a", "persona", "strumento", "risoluzione", "nitidezza", "ordine"]) $(c).value = f[c] || (c === "modo" ? "misto" : "");
   $("verificare").checked = f.verificare === "1";
   mostraFiltriAttivi(f);
 }
@@ -106,7 +106,7 @@ function aHash(f) {
 function descriviRicerca(f) {
   const parti = [];
   if (f.q) parti.push(`“${f.q}”`);
-  for (const [k, nome] of Object.entries(NOMI_FILTRI)) if (f[k]) parti.push(k === "verificare" ? nome : `${nome}: ${f[k]}`);
+  for (const [k, nome] of Object.entries(NOMI_FILTRI)) if (f[k]) parti.push(k === "verificare" ? nome : `${nome}: ${k === "strumento" ? nomeStrumento(f[k]) : f[k]}`);
   return parti.join(" · ") || "tutte le foto";
 }
 function mostraFiltriAttivi(f) {
@@ -117,7 +117,7 @@ function mostraFiltriAttivi(f) {
 
 // ------------------------------------------------------------------ ultime ricerche e preferite
 function ricordaRicerca(f) {
-  if (!f.q && !f.cartella && !f.categoria && !f.persona) return;
+  if (!f.q && !f.cartella && !f.categoria && !f.persona && !f.strumento) return;
   const chiave = JSON.stringify(f);
   const ultime = memoria.leggi("ultime", []).filter((x) => JSON.stringify(x) !== chiave);
   ultime.unshift(f);
@@ -134,6 +134,42 @@ function mostraUltime() {
 }
 
 // ------------------------------------------------------------------ filtri e statistiche
+function mostraArchivio(info) {
+  const p = info.archivio || info.radice || "";
+  $("archivio-in-uso").hidden = !p;
+  $("ar-percorso").textContent = info.in_demo ? T("dimostrativo di ctrlalt.museum") : p;
+  $("ar-percorso").title = p;
+  $("ar-numeri").textContent = "· " + T("{s} schede su {f} foto", { s: Number(info.schede || 0).toLocaleString(LOCALE),
+    f: Number(info.foto || 0).toLocaleString(LOCALE) });
+  if (info.archivio_mancante) $("ar-numeri").textContent = "· ⚠ " + T("cartella non trovata: il disco è collegato?");
+  $("archivio-in-uso").classList.toggle("avviso", !!info.archivio_mancante);
+  $("ar-cambia").hidden = !info.lavori || (info.rete || {}).da_questo_computer === false;
+}
+// strumenti che hanno scattato (dai dati EXIF), raggruppati per tipo con un'icona: telefoni, fotocamere, telescopi…
+const TIPI_STRUMENTO = { telefono: "Telefoni e tablet", fotocamera: "Fotocamere", drone: "Droni", telescopio: "Telescopi",
+  action: "Action cam", scanner: "Scanner", termocamera: "Termocamere", altro: "Altri strumenti" };
+const ICONE_STRUMENTO = { telefono: "📱", fotocamera: "📷", drone: "🚁", telescopio: "🔭", action: "🎥", scanner: "🖨️", termocamera: "🌡️", altro: "📸" };
+function nomeStrumento(v) {
+  if (!v.startsWith("tipo:")) return v;
+  const t = v.slice(5);
+  return `${ICONE_STRUMENTO[t] || ""} ${T(TIPI_STRUMENTO[t] || t)}`.trim();
+}
+function riempiStrumenti(strumenti, tipi) {
+  const sel = $("strumento");
+  const valore = sel.value;
+  sel.length = 1;
+  sel.querySelectorAll("optgroup").forEach((g) => g.remove());
+  sel.hidden = !strumenti.length;
+  for (const t of tipi) {
+    const g = document.createElement("optgroup");
+    g.label = `${t.icona} ${T(TIPI_STRUMENTO[t.tipo] || t.tipo)}`;
+    const modelli = strumenti.filter((x) => x.tipo === t.tipo);
+    if (modelli.length > 1) g.append(new Option(`${t.icona} ${T("Tutti")}: ${T(TIPI_STRUMENTO[t.tipo] || t.tipo).toLowerCase()} (${t.n})`, "tipo:" + t.tipo));
+    for (const m of modelli) g.append(new Option(`${m.icona} ${m.valore} (${m.n})`, m.valore));
+    sel.append(g);
+  }
+  if (valore) sel.value = valore;
+}
 async function caricaFiltri() {
   const [f, info] = await Promise.all([api("/api/filtri"), api("/api/info")]);
   stato.info = info;
@@ -141,7 +177,8 @@ async function caricaFiltri() {
   for (const c of f.categorie) $("categoria").add(new Option(`${c.valore || T("(nessuna)")} (${c.n})`, c.valore));
   for (const a of f.anni) { $("anno_da").add(new Option(a, a)); $("anno_a").add(new Option(a, a)); }
   $("persona").hidden = !f.persone.length;
-  for (const p of f.persone) $("persona").add(new Option(`${p.valore} (${p.n})`, p.valore));
+  for (const p of f.persone) $("persona").add(new Option(`${p.etichetta || p.valore} (${p.n})`, p.valore));
+  riempiStrumenti(f.strumenti || [], f.tipi_strumento || []);
   $("modo").hidden = !info.significato;
   $("info").textContent = T("Indice: {n} schede, aggiornato il {data}.", { n: Number(info.schede).toLocaleString(LOCALE), data: info.creato }) +
     (info.significato ? " " + T("Ricerca per significato attiva.") : "");
@@ -152,6 +189,8 @@ async function caricaFiltri() {
   } catch { /* niente */ }
   for (const id of ["f-dona", "cr-dona"]) { $(id).href = info.url_donazioni || "https://ctrlalt.museum/"; }
   aggiornaPiede(info);
+  controllaAggiornamento(info);
+  mostraArchivio(info);
   $("b-descrivi").hidden = !info.lavori;
   const rete = info.rete || {};
   $("f-esci").hidden = rete.da_questo_computer !== false;      // chi entra dalla rete può uscire
@@ -185,8 +224,38 @@ function carta(r, i) {
     <div class="didascalia"><b title="${esc(r.cartella)}">${esc(titolo)}</b>
     ${sotto ? `<i>${esc(sotto)}</i>` : ""}<span>${esc(r.descrizione)}</span></div>`;
   b.querySelector("img").alt = (r.titolo || r.descrizione || "").slice(0, 120);
+  const l = document.createElement("span");
+  l.className = "segno-libro"; l.dataset.id = r.id_foto; l.setAttribute("role", "button"); l.tabIndex = 0;
+  segnaLibro(l, libro.ids.has(r.id_foto));
+  l.addEventListener("click", (e) => { e.stopPropagation(); alternaLibro(r.id_foto); });
+  l.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); alternaLibro(r.id_foto); } });
+  b.appendChild(l);
   b.addEventListener("click", () => apri(i));
   return b;
+}
+
+// ------------------------------------------------------------------ libro (cartella di appoggio del fotolibro)
+const libro = { ids: new Set(), attivo: false };
+function segnaLibro(el, dentro) {
+  el.classList.toggle("dentro", dentro);
+  el.textContent = dentro ? "📖 ✓" : "＋📖";
+  el.title = dentro ? T("Nel libro: clic per toglierla (la copia va in _tolte)") : T("Aggiungi al libro: copia la foto nella cartella del libro");
+}
+function aggiornaLibro(ids) {
+  libro.ids = new Set(ids || []);
+  document.querySelectorAll(".segno-libro").forEach((el) => segnaLibro(el, libro.ids.has(el.dataset.id)));
+  const r = stato.risultati[stato.aperta];
+  if (r) $("p-libro").textContent = libro.ids.has(r.id_foto) ? T("📖 ✓ Nel libro") : T("＋ Libro");
+  $("b-libro-n").textContent = libro.ids.size ? String(libro.ids.size) : "";
+}
+async function caricaLibro() {
+  try { const s = await api("/api/libro"); libro.attivo = true; aggiornaLibro(s.ids); } catch { /* server vecchio */ }
+}
+async function alternaLibro(id) {
+  try {
+    const r = await invia(libro.ids.has(id) ? "/api/libro/togli" : "/api/libro/aggiungi", { id });
+    aggiornaLibro(r.ids);
+  } catch (e) { alert(T("Libro:") + " " + e.message); }
 }
 
 let numeroRicerca = 0;
@@ -249,6 +318,7 @@ async function apri(i) {
   $("p-img").alt = (r.titolo || r.descrizione || "").slice(0, 200);
   $("p-link").href = `/foto?id=${id}`;
   $("p-simili").hidden = !stato.info.significato;
+  $("p-libro").textContent = libro.ids.has(r.id_foto) ? T("📖 ✓ Nel libro") : T("＋ Libro");
   $("p-corpo").innerHTML = "<p>Caricamento…</p>";
   try {
     const s = await api("/api/scheda", { id: r.id_foto });
@@ -271,6 +341,7 @@ async function apri(i) {
       riga("Oggetto (catalogazione)", vuoto(s.oggetto) ? "" : evidenzia(s.oggetto, q)) +
       riga("Aspetti fotografici", esc(s.fotografia)) +
       riga("Qualità", qualita(s.megapixel, s.nitidezza)) +
+      riga("Strumento", s.strumento ? `<button class="chip" data-campo="strumento" data-valore="${esc(s.strumento)}" title="${T("Tutte le foto di questo strumento")}">${s.icona_strumento || ""} ${esc(s.strumento)}</button>` : "") +
       riga("Parole chiave", chips(s.parole_chiave, "q")) +
       (vuoto(s.dubbi) ? "" : `<h3>${T("Dubbi del modello")}</h3><p class="avviso">${esc(s.dubbi)}</p>`) +
       (s.testo_alternativo ? `<h3>${T("Testo alternativo")} <button type="button" class="link" id="p-copia-alt">${T("copia")}</button></h3><p class="tenue">${esc(s.testo_alternativo)}</p>` : "") +
@@ -480,7 +551,7 @@ $("risposta").addEventListener("click", async (e) => {
     if (i >= 0) { apri(i); break; }
   }
 });
-for (const c of ["modo", "categoria", "anno_da", "anno_a", "persona", "risoluzione", "nitidezza", "verificare"]) $(c).addEventListener("change", () => applica(leggiForm()));
+for (const c of ["modo", "categoria", "anno_da", "anno_a", "persona", "strumento", "risoluzione", "nitidezza", "ordine", "verificare"]) $(c).addEventListener("change", () => applica(leggiForm()));
 $("altri").addEventListener("click", () => { stato.pagina++; cerca(false); });
 $("chiudi").addEventListener("click", chiudi);
 $("prec").addEventListener("click", () => apri(stato.aperta - 1));
@@ -492,6 +563,11 @@ $("p-simili").addEventListener("click", () => {
   const r = stato.risultati[stato.aperta];
   if (!r) return;
   chiudi(); stato.simili = { id: r.id_foto, nome: r.titolo || r.nome }; cerca(true);
+});
+$("ar-cambia").addEventListener("click", () => $("b-descrivi").click());
+$("p-libro").addEventListener("click", () => {
+  const r = stato.risultati[stato.aperta];
+  if (r) alternaLibro(r.id_foto);
 });
 $("p-cartella").addEventListener("click", () => {
   const r = stato.risultati[stato.aperta];
@@ -682,6 +758,25 @@ function apriAiuto() { document.querySelectorAll("dialog[open]").forEach((d) => 
 $("b-aiuto").addEventListener("click", apriAiuto);
 document.addEventListener("click", (e) => { if (e.target.closest(".apri-aiuto")) apriAiuto(); });
 // Il piede dice dove vanno le foto da descrivere: «nessuna foto lascia la macchina» vale solo con l'Ollama locale.
+// Versione nel piede e, se su GitHub c'è una versione più nuova, un avviso (controllo al massimo una volta al giorno).
+async function controllaAggiornamento(info) {
+  const v = $("f-versione");
+  v.textContent = "Labellula " + (info.versione || "");
+  v.title = T("Versioni e novità");
+  let a;
+  try { a = await api("/api/aggiornamento"); } catch { return; }
+  if (!a || !a.nuova) return;
+  v.textContent = T("Labellula {a} · disponibile la {n}", { a: a.attuale, n: a.ultima });
+  v.href = a.url;
+  v.classList.add("nuova");
+  v.title = T("Novità e come aggiornare");
+  if (!info.in_demo && !info.archivio_mancante && !info.riavvio_necessario) {
+    $("fascia-testo").hidden = false;
+    $("fascia-testo").innerHTML = T("<b>È disponibile Labellula {n}</b> (tu hai la {a}): <a href=\"{u}\" target=\"_blank\" rel=\"noopener\">novità</a> · per aggiornare scarica di nuovo il progetto e rilancia l'installatore, oppure <code>git pull</code> (guida §9).",
+      { n: esc(a.ultima), a: esc(a.attuale), u: esc(a.url) });
+  }
+}
+
 function aggiornaPiede(info) {
   $("piede-privacy").textContent =
     info.motore === "remoto" ? T("Elaborazione remota attiva: al servizio arriva solo una copia ridotta delle foto, senza metadati, che non viene salvata. Ricerca e schede restano su questo computer.")
@@ -789,6 +884,7 @@ window.addEventListener("popstate", () => { stato.simili = null; stato.filtri = 
   stato.filtri = daHash();
   scriviForm(stato.filtri);
   mostraUltime();
+  await caricaLibro();
   cerca(true);
   seguiLavoro();
 })();

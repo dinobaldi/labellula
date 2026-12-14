@@ -172,3 +172,21 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 90%; }
   body:has(#pannello:not([hidden])) { padding-right: min(560px, 45vw); }
   .pannello { width: min(560px, 45vw); }
 }
+/* versione nel piede; evidenziata se su GitHub ce n'è una più nuova */
+.piede .versione { color: inherit; text-decoration: none; }
+.piede .versione:hover { text-decoration: underline; }
+.piede .versione.nuova { color: var(--accento, #0b7a75); font-weight: 600; }
+
+/* libro: segno su ogni foto (aggiungi/togli) */
+.carta { position: relative; }
+.segno-libro { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.55); color: #fff; border-radius: 12px;
+  padding: 2px 8px; font-size: 13px; line-height: 20px; cursor: pointer; opacity: .0; transition: opacity .15s; }
+.carta:hover .segno-libro, .carta:focus-within .segno-libro, .segno-libro:focus-visible, .segno-libro.dentro { opacity: 1; }
+.segno-libro.dentro { background: #2e7d32; }
+@media (hover: none) { .segno-libro { opacity: .85; } }
+.conta-libro:not(:empty) { background: var(--accento); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 12px; margin-left: 2px; }
+
+/* archivio in uso, sempre visibile sopra i risultati */
+.archivio-in-uso { flex-basis: 100%; font-size: 14px; padding: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.archivio-in-uso b { color: var(--accento); }
+.archivio-in-uso[hidden] { display: none; }

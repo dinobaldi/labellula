@@ -5,9 +5,10 @@ quindi è raggiungibile solo da questo PC.
 
 API GET (risposte JSON salvo immagini e CSV):
   /api/info                       stato dell'indice e configurazione pubblica (link, motore, archivio)
+  /api/aggiornamento              versione in uso e ultima pubblicata su GitHub (controllo al massimo una volta al giorno)
   /api/filtri                     categorie, anni, persone disponibili
   /api/statistiche                schede, foto per anno, modelli usati, schede da verificare
-  /api/cerca?q=&categoria=&anno_da=&anno_a=&persona=&cartella=&verificare=1&pagina=&modo=misto|significato|parole
+  /api/cerca?q=&categoria=&anno_da=&anno_a=&persona=&strumento=&cartella=&verificare=1&pagina=&modo=misto|significato|parole
   /api/simili?id=<id_foto>        foto con la scheda più simile (serve l'indice per significato)
   /api/esporta.csv?<come cerca>   risultati con tutti i campi, per Excel/LibreOffice
   /api/scheda?id=<id_foto>        scheda completa di una foto
@@ -17,6 +18,13 @@ API GET (risposte JSON salvo immagini e CSV):
   /api/modelli                    modelli Ollama installati che sanno guardare le immagini
   /miniatura?id=<id_foto>[&lato=1280]  WebP ridotto a 400 px (o 1280 px per il pannello), in cache
   /foto?id=<id_foto>              foto originale
+  /api/famiglia                   sezione «Famiglia»: albero, conferme, parentele, volti analizzati, lavoro in corso
+  /api/famiglia/gruppi?n=         «Chi è?»: gruppi di volti simili ancora senza nome
+  /api/famiglia/controlla?n=      volti dubbi con la previsione del riconoscimento
+  /api/famiglia/confermati?persona=   volti confermati di una persona (per togliere quelli sbagliati)
+  /api/famiglia/volto?id=         ritaglio JPEG di un volto
+  /api/libro                      cartella di appoggio del libro: foto copiate, id delle foto già nel libro
+  /api/libro/miniatura?nome=      miniatura JPEG di una foto del libro  ·  /api/libro/foto?nome=  la copia intera
 
 API POST (corpo JSON, intestazione obbligatoria `X-Labellula: 1`):
   /api/lavoro      {"cartella": "...", "rifai": false, "aggiorna": false, "limite": 0, "modello": "", "a_lotti": false}
@@ -24,6 +32,12 @@ API POST (corpo JSON, intestazione obbligatoria `X-Labellula: 1`):
   /api/archivio    {"radice": "..."}   cambia la cartella dell'archivio (config.yaml, con copia .bak)
   /api/ollama/prova {"indirizzo": "192.168.1.20"}   prova un Ollama senza cambiare niente
   /api/ollama      {"indirizzo": "...", "modello": ""}   usa quell'Ollama (config.yaml, con copia .bak)
+  /api/famiglia/albero {"albero": {...}}                     salva l'albero (controllato, con copie .bak)
+  /api/famiglia/conferma {"volti": [...], "persona": ""}     i volti sono di persona («Altro» = estraneo, "" = togli)
+  /api/famiglia/conferma_gruppo {"membri", "accettati", "esclusi", "persona"}
+  /api/famiglia/lavoro {"tipo": "analizza|riconosci|schede"}   ·   /api/famiglia/lavoro/ferma
+  /api/libro/aggiungi {"id": "..."}  ·  /api/libro/togli {"nome"|"id"}  ·  /api/libro/stampa
+  /api/libro/cartella {"cartella": "..."}  ·  /api/libro/importa {"cartella_libro": "..."}  ·  /api/libro/apri
 
 Protezioni: si accettano solo richieste con Host localhost/127.0.0.1 (contro il DNS rebinding) e le POST
 richiedono un'intestazione personalizzata, che un sito esterno non può inviare senza permesso CORS.
@@ -72,7 +86,8 @@ HOST_AMMESSI = {"localhost", "127.0.0.1", "[::1]"}
 # dal disco (archivio) o chi può entrare (rete). Si usano solo dal computer su cui gira Labellula.
 CHIUSURA_AUTOMATICA_MINUTI = 3   # senza pagine aperte (e senza lavori) il server si chiude da solo
 SOLO_DA_QUESTO_COMPUTER = {"/api/spegni", "/api/ollama", "/api/ollama/prova", "/api/archivio", "/api/lingua", "/api/rete",
-                           "/api/remoto", "/api/luoghi_noti"}
+                           "/api/remoto", "/api/luoghi_noti", "/api/libro/cartella", "/api/libro/importa",
+                           "/api/libro/apri"}
 CAMPI_CSV = ["id_foto", "cartella", "nome", "data", "anno", "categoria", "titolo", "descrizione", "testi",
              "luogo", "occasione", "persone_testo", "persone_riconosciute", "fotografia", "parole_chiave",
              "dubbi", "modello", "testo_alternativo"]
@@ -142,6 +157,48 @@ class Applicazione:
             from .lavori import GestoreLavori
             self.lavori = GestoreLavori(cfg, al_termine=self.aggiorna_ricerca)
 
+    # ---------------------------------------------------------------- famiglia
+    @property
+    def famiglia(self):
+        """Il motore della sezione «Famiglia» (albero, volti, conferme), sulla radice dell'archivio in uso."""
+        if self.cfg is None:
+            raise RuntimeError("famiglia non disponibile senza configurazione")
+        if getattr(self, "_famiglia", None) is None:
+            from .famiglia import Famiglia
+            cartella = self.cfg.cartella_db_volti or (self.cfg.cartella_dati / "volti")
+            self._famiglia = Famiglia(cartella, self.radice, self.cfg["schede"]["cartella_txt"],
+                                      escludi=self.cfg["archivio"]["salta_cartelle"],
+                                      al_termine=lambda msg: self.aggiorna_ricerca(None, msg))
+        self._famiglia.radice = self.radice
+        return self._famiglia
+
+    # ---------------------------------------------------------------- libro
+    @property
+    def libro(self):
+        """La cartella di appoggio del libro (config `libro.cartella`, altrimenti Documenti/«Libro - foto scelte»)."""
+        from .libro import Libro, cartella_predefinita
+        c = ((self.cfg.dati.get("libro") if self.cfg else None) or {}).get("cartella") or ""
+        if not c:
+            c = cartella_predefinita()
+            if self.nell_archivio(c) and self.cfg is not None:   # mai copie dentro l'archivio: finirebbero nella ricerca
+                c = self.cfg.cartella_dati / "libro"
+        return Libro(c)
+
+    def cambia_cartella_libro(self, cartella: str) -> dict:
+        """Cartella del libro scelta nella pagina (config `libro.cartella`, con copia .bak): mai dentro l'archivio."""
+        from .config import imposta_valore
+        from .libro import Libro
+        p = Path(cartella.strip().strip('"')).expanduser()
+        if not cartella.strip() or not p.is_absolute():
+            raise ValueError("Scrivi il percorso completo della cartella (per esempio D:\\Libro Marco)")
+        if self.nell_archivio(p):
+            raise ValueError("La cartella del libro non può stare dentro l'archivio delle foto: scegline una fuori")
+        p.mkdir(parents=True, exist_ok=True)
+        self.cfg.dati.setdefault("libro", {})["cartella"] = str(p)
+        if getattr(self.cfg, "file", None):
+            imposta_valore(self.cfg.file, "libro", "cartella", str(p))
+        return Libro(p).stato()
+
     # ---------------------------------------------------------------- foto
     def percorso_foto(self, fid: str) -> Path | None:
         """Percorso sicuro della foto: deve stare sotto la radice ed essere nell'indice."""
@@ -178,7 +235,8 @@ class Applicazione:
         from .descrizione import Opzioni, etichetta
         prompt = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua, Opzioni.da_config(self.cfg).profilo) if self.cfg else ""
         demo = Path(__file__).resolve().parent.parent / "examples" / "demo"
-        return {"archivio": str(self.radice), "demo": str(demo) if demo.is_dir() else "",
+        from . import __version__
+        return {"versione": __version__, "archivio": str(self.radice), "demo": str(demo) if demo.is_dir() else "",
                 "in_demo": demo.is_dir() and self.radice == demo.resolve(),
                 "archivio_mancante": not self.radice.is_dir(),      # spostato, rinominato o cancellato
                 "motore": m.get("motore", "ollama"), "modello": m.get("nome", ""),
@@ -377,9 +435,10 @@ def _filtri(q: dict) -> Filtri:
         testo=q.get("q", ""), categoria=q.get("categoria", ""),
         anno_da=int(q["anno_da"]) if q.get("anno_da") else None,
         anno_a=int(q["anno_a"]) if q.get("anno_a") else None,
-        persona=q.get("persona", ""), cartella=q.get("cartella", ""),
+        persona=q.get("persona", ""), strumento=q.get("strumento", ""), cartella=q.get("cartella", ""),
         da_verificare=q.get("verificare") == "1",
         risoluzione=q.get("risoluzione", ""), nitidezza=q.get("nitidezza", ""),
+        ordine=q.get("ordine", ""),
     )
 
 
@@ -388,7 +447,7 @@ def crea_handler(app: Applicazione):
         server_version = "Labellula"
 
         def log_message(self, fmt, *args):  # meno rumore nel terminale
-            if "/api/" in (args[0] if args else ""):
+            if "/api/" in (str(args[0]) if args else ""):
                 sys.stderr.write("%s\n" % (fmt % args))
 
         def _json(self, dati, stato=HTTPStatus.OK):
@@ -488,6 +547,8 @@ def crea_handler(app: Applicazione):
                 pass
             except FileNotFoundError as ex:
                 self._json({"errore": str(ex)}, HTTPStatus.NOT_FOUND)
+            except (ValueError, RuntimeError) as ex:
+                self._json({"errore": self._messaggio(ex)}, HTTPStatus.CONFLICT)
             except Exception as ex:  # errore leggibile invece di una pagina vuota
                 try:
                     self._json({"errore": self._messaggio(ex)}, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -499,6 +560,10 @@ def crea_handler(app: Applicazione):
             return str(ex) if not self._remoto() else f"errore interno ({type(ex).__name__})"
 
         def _get(self, u, q):
+            if u.path == "/api/aggiornamento":
+                from . import aggiornamenti
+                attivo = bool(((app.cfg.dati.get("aggiornamenti") if app.cfg else None) or {}).get("controlla", True))
+                return self._json(aggiornamenti.stato(app.cfg.cartella_dati if app.cfg else None, attivo))
             if u.path == "/api/info":
                 info = app.indice.info()
                 info["firma"] = FIRMA_AVVIO
@@ -509,6 +574,40 @@ def crea_handler(app: Applicazione):
                 info["significato"] = app.semantico is not None
                 info.update(app.info_pubblica())
                 return self._json(info)
+            if u.path == "/api/libro":
+                return self._json(app.libro.stato())
+            if u.path in ("/api/libro/miniatura", "/api/libro/foto"):
+                from .libro import miniatura as miniatura_libro
+                p = app.libro.percorso(q.get("nome", ""))
+                dati = miniatura_libro(p) if u.path.endswith("miniatura") else p.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg" if u.path.endswith("miniatura")
+                                 else mimetypes.guess_type(p.name)[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(len(dati)))
+                self.send_header("Cache-Control", "max-age=300")
+                self.end_headers()
+                self.wfile.write(dati)
+                return
+            if u.path == "/api/famiglia":
+                return self._json(app.famiglia.stato())
+            if u.path == "/api/famiglia/lavoro":
+                return self._json(app.famiglia.lavoro())
+            if u.path == "/api/famiglia/gruppi":
+                saltati = [int(x) for x in q.get("saltati", "").split(",") if x.strip().isdigit()]
+                return self._json({"gruppi": app.famiglia.gruppi(min(int(q.get("n", 12)), 40), saltati)})
+            if u.path == "/api/famiglia/controlla":
+                return self._json(app.famiglia.controlla(min(int(q.get("n", 24)), 60)))
+            if u.path == "/api/famiglia/confermati":
+                return self._json(app.famiglia.volti_confermati(q.get("persona", ""), min(int(q.get("n", 120)), 500)))
+            if u.path == "/api/famiglia/volto":
+                dati = app.famiglia.volto_jpg(int(q.get("id", "0")), primo_piano=q.get("stile") == "primo_piano")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(dati)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(dati)
+                return
             if u.path == "/api/filtri":
                 return self._json(app.indice.valori_filtri())
             if u.path == "/api/statistiche":
@@ -671,6 +770,48 @@ def crea_handler(app: Applicazione):
                     if app.lavori.stato().get("attivo"):
                         return self._json({"errore": "aspetta la fine del lavoro in corso"}, HTTPStatus.CONFLICT)
                     return self._json(app.imposta_remoto(str(corpo.get("codice", "")), bool(corpo.get("attiva", True))))
+                if u.path == "/api/libro/aggiungi":
+                    fid = str(corpo.get("id", ""))
+                    src = app.percorso_foto(fid)
+                    if src is None:
+                        raise FileNotFoundError("Foto non trovata nell'archivio")
+                    s = app.indice.scheda(fid) or {}
+                    r = app.libro.aggiungi(src, id_foto=fid, data=s.get("data") or "", didascalia=s.get("titolo") or "")
+                    return self._json({**r, "ids": sorted(app.libro.ids())})
+                if u.path == "/api/libro/togli":
+                    r = app.libro.togli(str(corpo.get("nome", "")), str(corpo.get("id", "")))
+                    return self._json({**r, "ids": sorted(app.libro.ids())})
+                if u.path == "/api/libro/stampa":
+                    return self._json(app.libro.prepara_stampa())
+                if u.path == "/api/libro/cartella":
+                    return self._json(app.cambia_cartella_libro(str(corpo.get("cartella", ""))))
+                if u.path == "/api/libro/importa":
+                    c = str(corpo.get("cartella_libro", "")).strip().strip('"')
+                    if not c or not Path(c).is_dir():
+                        raise FileNotFoundError(f"Cartella del Libro del tempo non trovata: {c}")
+                    return self._json(app.libro.importa_scelta(Path(c)))
+                if u.path == "/api/libro/apri":
+                    c = app.libro.cartella
+                    c.mkdir(parents=True, exist_ok=True)
+                    if sys.platform.startswith("win"):
+                        os.startfile(str(c))  # noqa: S606 - solo dal computer con Labellula
+                    else:
+                        import subprocess
+                        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(c)])
+                    return self._json({"ok": True})
+                if u.path == "/api/famiglia/albero":
+                    return self._json({"albero": app.famiglia.salva_albero(corpo.get("albero") or {})})
+                if u.path == "/api/famiglia/conferma":
+                    return self._json({"conteggi": app.famiglia.conferma(corpo.get("volti") or [],
+                                                                         str(corpo.get("persona") or ""))})
+                if u.path == "/api/famiglia/conferma_gruppo":
+                    return self._json(app.famiglia.conferma_gruppo(corpo.get("membri") or [], corpo.get("accettati") or [],
+                                                                   corpo.get("esclusi") or [],
+                                                                   str(corpo.get("persona") or "")))
+                if u.path == "/api/famiglia/lavoro":
+                    return self._json(app.famiglia.avvia(str(corpo.get("tipo", ""))))
+                if u.path == "/api/famiglia/lavoro/ferma":
+                    return self._json(app.famiglia.ferma())
                 if u.path == "/api/rete":
                     return self._json(self._imposta_rete(corpo))
                 if u.path == "/api/archivio":
@@ -768,7 +909,8 @@ def avvia(app: Applicazione, indirizzo: str = "127.0.0.1", porta: int = 8765, ap
             app.host_extra.add(socket.gethostbyname(socket.gethostname()))
         except OSError:
             pass
-    print(f"Labellula è in ascolto su {url}  (Ctrl+C per fermare)", flush=True)
+    from . import __version__
+    print(f"Labellula {__version__} è in ascolto su {url}  (Ctrl+C per fermare)", flush=True)
     if indirizzo != "127.0.0.1":
         from .accesso import indirizzi_locali
         con_password = bool(app.cfg and app.cfg["server"].get("password_hash"))

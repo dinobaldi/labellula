@@ -47,7 +47,9 @@ remoto:
 descrizione:
   # Lingua delle schede: it, en, fr, de, es (si cambia anche dal menu della lingua nella pagina)
   lingua: "it"
-  # Versione del prompt: "v5" (titolo, fonti, occasione, aspetti fotografici, dubbi) o "v4" (precedente)
+  # Versione del prompt: "v6" (dalla 0.4.0: luogo, occasione, persone e aspetti li scrive il processore,
+  # il modello solo titolo, descrizione, testi, categoria, parole chiave e dubbi; "v5" vale v6),
+  # "v5.5" (scheda scritta tutta dal modello) o "v4" (precedente)
   prompt: "v5"
   # Profilo: "generale" (archivi di famiglia, aziende, fotografi) o "museo" (musei, archivi, collezioni):
   # con "museo" ogni scheda ha anche la sezione OGGETTO con la terminologia della catalogazione
@@ -82,6 +84,11 @@ server:
   # 0 = resta sempre acceso. Con l'accesso da telefono e tablet attivo resta sempre acceso.
   chiusura_automatica_minuti: 3
 
+aggiornamenti:
+  # Una volta al giorno Labellula chiede a GitHub qual è l'ultima versione pubblicata e, se è più nuova,
+  # lo dice nella pagina. A GitHub non arriva nessun dato su foto, schede o uso. false = mai.
+  controlla: true
+
 servizio:
   # Pulsante "Crediti" dell'interfaccia: pagina dove acquistare i codici per il servizio di labellizzazione
   url_acquisto: "https://ctrlalt.museum/ctrlalter/"
@@ -95,6 +102,13 @@ volti:
   # Database vettoriale e cache dei ritagli (meglio su SSD), per il futuro modulo volti
   cartella_db: ""
   dimensione_minima_px: 80
+
+soggetti:
+  # Soggetti riconosciuti dal processore, senza scheda video: cani e gatti (razze), fiori, alberi, uccelli,
+  # insetti, marche di auto e moto, mezzi da lavoro, computer storici e console, calcolatrici e macchine da
+  # scrivere, più parole generiche (spiaggia, montagna, torta…). Finiscono nella sezione SOGGETTI della scheda
+  # e si cercano come parole chiave. La prima volta si scarica il modello SigLIP (circa 210 MB).
+  attivi: true
 
 iccd:
   # Bozze di schede ICCD (python -m labellula iccd --scheda F|PST): i valori uguali per tutte le schede del tuo

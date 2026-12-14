@@ -29,11 +29,13 @@ The records are **plain text files next to your photos** (in a `_txt` folder, or
 - **Your folder names are gold.** `2024-02-04 karate competition Turin` is already cataloguing: Labellula reads it, checks it against date and GPS, and uses it.
 - **Records in 5 languages**: Italian, English, French, German, Spanish. The interface too.
 - **For museums and archives**: draft records following the Italian national standard **ICCD 4.00** (F – Photography, PST – Scientific and technological heritage), XMP sidecars for Lightroom and digiKam, near-duplicate finder, **Ask** questions about the archive with cited photos.
+- **Family and faces** *(0.4.0, optional)*: a family tree built with guided questions and names for faces; every record says who is there, with kinship and age at the date of the photo. All on your computer, never sent to remote processing. **📖 Book** copies the chosen photos into a folder for your photo book.
+- **Search your way**: by words and by meaning, filters by category, years, folder, person, **device** (phone, camera, telescope, drone…), resolution and sharpness.
 - **Open formats, free software** (AGPL-3.0).
 
 ## What you need
 
-- **Free on your PC** with a **graphics card with about 12 GB of memory** (NVIDIA RTX 3060 12 GB or better; tested on RTX 3080 Ti and 4070 Ti: 5–7 s per photo), or an Apple Silicon Mac with 16 GB or more (not tested yet). Without a suitable GPU Labellula still installs and search works, but describing photos is too slow.
+- **Free on your PC** with a **graphics card with about 12 GB of memory** (NVIDIA RTX 3060 12 GB or better; tested on RTX 3080 Ti and 4070 Ti: 5–7 s per photo), also **8 GB** cards if the PC has at least 16 GB of RAM (tested on a Quadro RTX 4000: ~27 s per photo), or an Apple Silicon Mac with 16 GB or more (tested on an M2 Pro: ~43 s per photo). Tests by Luca Salviati in the [guide](docs/GUIDE.md#tests-on-other-computers). Without a suitable GPU Labellula still installs and search works, but describing photos is too slow.
 - **No suitable GPU?** Use **remote processing with credits** *(experimental)*: only a reduced copy without metadata is sent, it is not stored, and the record comes straight back to your computer. Or use the GPU of another computer on your network.
 
 ## Quick start
@@ -66,7 +68,7 @@ The service is experimental and runs on a few volunteer GPUs; codes are valid fo
 ## Documentation
 
 - [Full guide in English](docs/GUIDE.md) ([PDF](docs/Labellula-Guide.pdf)): installation, configuration, use, ICCD records, remote processing, troubleshooting.
-- [Changelog](CHANGELOG.md) (in Italian) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+- [Changelog](CHANGELOG.md) (in Italian). The version in use is shown at the bottom of the page, which tells you when a new one is out. **0.3.x** = fixes, just update; **0.4** = new features, read the changelog first · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 - [Labellula and your data](docs/PRIVACY.md) (privacy, in Italian and English)
 - Ideas, bugs, wrong records: the **💬 Feedback** button at the bottom of the page, no account needed.
 

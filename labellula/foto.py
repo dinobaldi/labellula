@@ -55,13 +55,18 @@ class InfoFoto:
     indizi: "Indizi | None" = None
 
 
+# Su Windows ogni programma a riga di comando lanciato da pythonw apre (e chiude) una finestra di console:
+# con una foto ogni pochi secondi diventa un lampeggio continuo sullo schermo di chi usa il PC.
+SENZA_FINESTRA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 # ------------------------------------------------------------------ EXIF
 def leggi_exif(foto: Path) -> dict:
     """EXIF con exiftool se c'è (più completo), altrimenti con PIL."""
     if shutil.which("exiftool"):
         try:
             r = subprocess.run(["exiftool", "-j", "-n", *TAG_EXIF, str(foto)],
-                               capture_output=True, timeout=60)
+                               capture_output=True, timeout=60, creationflags=SENZA_FINESTRA)
             dati = json.loads(r.stdout.decode("utf-8", "replace") or "[]")
             if dati:
                 return dati[0]
@@ -137,8 +142,11 @@ def gps_luogo(e: dict) -> dict | None:
     if not c:
         return None
     try:
+        import warnings
         import reverse_geocoder as rg
-        return dict(rg.search(c, mode=1, verbose=False)[0])
+        with warnings.catch_warnings():     # la libreria non chiude il suo file (ResourceWarning su Python 3.14)
+            warnings.simplefilter("ignore", ResourceWarning)
+            return dict(rg.search(c, mode=1, verbose=False)[0])
     except Exception:
         return None
 
@@ -229,10 +237,27 @@ def classe(valore: float | None, classi) -> tuple[str, str] | None:
     return next(((k, nome) for k, da, a, nome in classi if da <= valore < a), None)
 
 
-def qualita(larghezza: int, altezza: int, nitidezza: float | None) -> str:
+_MARCHE_TERMICHE = ("flir", "infiray", "hikmicro", "seek", "topdon", "guide sensmart", "workswell", "teledyne")
+_SENSORI_TERMICI = {(640, 512), (512, 640), (320, 256), (256, 320), (160, 120), (384, 288), (1280, 1024)}
+
+
+def termica(foto: Path, e: dict, im: Image.Image) -> bool:
+    """Foto di una termocamera: drone DJI con suffisso _T (es. Mavic 3T, 640×512) o marche di termocamere.
+    In scala di grigi il modello la scambiava per una foto in bianco e nero, e la nitidezza per «mossa»
+    (segnalazione di Luca Salviati)."""
+    marca = f"{e.get('Make', '')} {e.get('Model', '')}".lower()
+    if any(m in marca for m in _MARCHE_TERMICHE):
+        return True
+    return ("dji" in marca or foto.stem.upper().startswith("DJI_")) and foto.stem.upper().endswith("_T") \
+        and (im.width, im.height) in _SENSORI_TERMICI
+
+
+def qualita(larghezza: int, altezza: int, nitidezza: float | None, termica: bool = False) -> str:
     """«12,2 MP (oltre 10 MP), nitida»: per la scheda e per i filtri della pagina."""
     mp = larghezza * altezza / 1e6
     r = f"{mp:.1f}".replace(".", ",") + f" MP ({classe(mp, CLASSI_MP)[1]})"
+    if termica:                   # sensore termico a bassa risoluzione: la nitidezza non vuol dire niente
+        return r + ", immagine termica"
     n = classe(nitidezza, CLASSI_NITIDEZZA)
     return r + (f", {n[1]}" if n else "")
 
@@ -252,5 +277,7 @@ def analizza(foto: Path, radice: Path | None = None) -> tuple[InfoFoto, Image.Im
     im = apri(foto)
     g = gps_luogo(e)
     info = InfoFoto(exif=e, quando=quando(foto, e), luogo=luogo_da_gps(e, g), gps=g, metriche=metriche(foto, im))
+    if termica(foto, e, im):
+        info.metriche["termica"] = True
     info.indizi = raccogli(foto, radice, data_exif(e), g)
     return info, im

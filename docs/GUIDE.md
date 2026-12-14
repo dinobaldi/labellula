@@ -6,6 +6,7 @@ the [Italian guide](GUIDA.md), which is the reference when the two differ. See a
 In the program, the menu at the top of the page switches the interface and the new records to English (or French,
 German, Spanish). Command names and `config.yaml` keys stay in Italian: they are shown here as they are.
 
+- [What's new in 0.4.0](#whats-new-in-040-in-short)
 - [1. Requirements](#1-requirements)
 - [2. Step-by-step installation (even if you have never used GitHub)](#2-step-by-step-installation-even-if-you-have-never-used-github)
 - [3. Manual installation](#3-manual-installation)
@@ -21,6 +22,16 @@ German, Spanish). Command names and `config.yaml` keys stay in Italian: they are
 - [12. Face module (optional)](#12-face-module-optional)
 - [13. Cataloguing for museums and archives: ICCD F and PST records](#13-cataloguing-for-museums-and-archives-iccd-f-and-pst-records)
 - [14. Remote processing and other engines](#14-remote-processing-and-other-engines)
+
+## What's new in 0.4.0, in short
+
+- **Family** (👪 button): a family tree built with guided questions, «Who is it?» to name faces, «Check» for doubtful cases; records and search show people with name, kinship and age at the date of the photo («Persone riconosciute: Marco (figlio, 9 anni)»). All local, optional, no graphics card needed (§12).
+- **📖 Book**: a staging folder for your photo book, with the photos chosen in the search copied and numbered for printing; originals are never touched (§12).
+- **«Device» filter**: photos by phone, camera, telescope, drone, scanner…, with an icon and the exact model (§5).
+- **Result order** (relevance, date, name, folder, sharpness, resolution) and the **archive in use** always shown (§5).
+- **Faster, richer records (prompt v6)**: place, occasion, people and technical data are written by the processor without a graphics card, the model writes only description and keywords (about 30% less time); a **SUBJECTS** section with breeds, flowers, birds, cars and vintage computers recognised locally. Older records are converted without redoing them (§7).
+- **From Luca Salviati's tests**: 8 GB graphics cards and Apple Silicon Macs tested and supported, remote processing that loses neither records nor credits when the network drops, folders such as «Canon» or «Apple» no longer taken for places, thermal photos recognised, a `.venv` environment on Windows too (§1).
+- **Version and updates**: the version is at the bottom of the page and in every record; the page tells you when a new one is out (§9).
 
 ## What's new in 0.3.0, in short
 
@@ -40,14 +51,37 @@ German, Spanish). Command names and `config.yaml` keys stay in Italian: they are
 
 | | Minimum | Recommended | Tested |
 |---|---|---|---|
-| System | Windows 10/11, macOS 13+, Linux | | clean Windows 11, Linux, Intel macOS (26/11/2026) |
-| Graphics card | NVIDIA with 8 GB, or Apple Silicon Mac with 16 GB of memory | NVIDIA with 12 GB or more | RTX 3080 Ti 12 GB |
+| System | Windows 10/11, macOS 13+, Linux | | clean Windows 11, Linux, Intel macOS (26/11/2026), macOS 27 on an M2 Pro Mac (09/12/2026) |
+| Graphics card | NVIDIA with 8 GB (and 16 GB of RAM), or Apple Silicon Mac with 16 GB of memory | NVIDIA with 12 GB or more | RTX 3080 Ti 12 GB, RTX 4070 Ti 12 GB, Quadro RTX 4000 8 GB, M2 Pro Mac 16 GB |
 | Disk space | ~10 GB for the models, plus ~1 KB per record | SSD | |
 | Software | Python 3.10+, Ollama | Git, exiftool | Python 3.11, Ollama 0.40 |
 
 Measured on an RTX 3080 Ti: **~6 s per photo with prompt v5**, about 600 photos an hour (480 when the GPU works
 at most 80% of the time, as remote processing does).
 Without a graphics card Ollama still works, but much more slowly: fine only to try a few photos.
+
+### Tests on other computers
+
+Tests by **Luca Salviati** (09–10/12/2026) on 0.3.1, always with the same set of 28 real, mixed photos (JPG,
+iPhone HEIC, PNG, night shots, trail camera, drone with thermal images), model `qwen3-vl:8b-instruct`:
+
+| Computer | Memory used | Test (`prova`) | Average on the 28 photos | Result |
+|---|---|---:|---:|---|
+| MacBook Pro M2 Pro, 16 GB, macOS 27 (Ollama on the Mac) | 6.3 GB, 100% GPU (Metal) | 21–23 s | **43 s** | 28/28 |
+| Windows PC with Quadro RTX 4000 **8 GB**, Ryzen 9 3950X, 128 GB RAM (Ollama over the network) | 7.66 of 8 GB, 80% GPU and 20% CPU | 22 s | **27 s** | 28/28 |
+| Linux mini PC without GPU, Ryzen 5 PRO 4650GE, 12 virtual cores, 28 GB RAM | 7.1 GB of RAM, CPU only | 139 s | **5 min 14 s** | 27/28 (1 timeout at the first cold start, fixed in 0.4.0) |
+| Credit-based remote processing (RTX 3080 Ti + RTX 4070 Ti) | none on the PC | — | **15 s** (median 10 s) | 24/28 (4 network timeouts, fixed in 0.4.0) |
+
+What they show:
+- **8 GB of video memory are enough** for the full model if the PC has at least 16 GB of RAM: part of the model
+  runs in RAM and little is lost (27 s per photo). With games or graphics programs open the card is at its limit.
+  From 0.4.0 the check recommends it by itself.
+- A **16 GB Apple Silicon Mac** works first time with `sh tools/installa.sh`, even with Python 3.14; it is about
+  half as fast as an NVIDIA card (43 s per photo, about 12 hours for 1,000 photos).
+- **Without a graphics card** it really describes, but takes about 5 minutes per photo: fine for a few dozen photos.
+  For an archive use the GPU of another computer (§3b) or remote processing (§14).
+- Up to 0.3.1 `prova` measured the same photo twice and gave times about half the real ones: from 0.4.0 it
+  measures three different photos.
 **If you don't have a suitable GPU**, describing photos is too slow for a real archive: use the GPU of another
 computer on your network (§3b) or credit-based remote processing (§14), which supports ctrlalt.museum. Search works
 on any PC, even a 16 GB laptop without a graphics card.
@@ -78,7 +112,8 @@ You can move the folder wherever you like (for example to Documents), as long as
      («running scripts is disabled»). `Installa-Windows.cmd` allows only this installation, without changing the
      security settings of the PC.
 3. Answer the questions with **S** (yes) or **N** (no) and Enter. If Python is missing, the installer offers to
-   install it.
+   install it. Libraries go into a separate environment (the `.venv` folder inside Labellula), as on macOS and Linux:
+   the PC's Python is not touched.
 4. At the end you find **Labellula** on the desktop and the search page opens.
 
 ### 2.3 macOS
@@ -132,15 +167,16 @@ The installer asks before everything it downloads or installs:
 | Hardware | Verdict | Model |
 |---|---|---|
 | NVIDIA with 11 GB or more (RTX 3060 12 GB, 3080 Ti, 4070…) | suitable | `qwen3-vl:8b-instruct` (6.2 GB) |
-| NVIDIA with 6–11 GB (RTX 3060 Ti 8 GB, 4060…) | borderline | `qwen3-vl:4b-instruct` (3.3 GB), less rich records |
+| NVIDIA with 8–11 GB and at least 16 GB of RAM (RTX 3060 Ti, 4060, Quadro RTX 4000…) | suitable | `qwen3-vl:8b-instruct`, partly in RAM: a bit slower |
+| NVIDIA with 6–8 GB and little RAM | borderline | `qwen3-vl:4b-instruct` (3.3 GB), less rich records |
 | Apple Silicon Mac (M1–M4) with 16 GB or more | suitable | `qwen3-vl:8b-instruct` |
 | Apple Silicon Mac with 8 GB | borderline | `qwen3-vl:4b-instruct` |
 | Recent AMD Radeon with 8 GB or more (Windows, or Linux with ROCm) | to be tested | depends on the test |
 | Intel Mac (even with Radeon), cards under 6 GB, no GPU | not suitable | no downloads: remote processing |
 
 At least 8 GB of RAM and room for the models plus 2 GB are also needed. The thresholds are cautious: the **speed
-test** (`python -m labellula prova`) decides, by really describing a photo and telling how many hours 1,000 and
-10,000 photos take. The result stays in `dati/hardware.json` and is shown in the **＋ Describe photos** window.
+test** (`python -m labellula prova`) decides, by really describing three different photos and telling how many hours
+1,000 and 10,000 photos take. References: RTX 3080 Ti 5.2 s per photo, Quadro RTX 4000 8 GB 27 s, M2 Pro Mac 16 GB 43 s (§1). The result stays in `dati/hardware.json` and is shown in the **＋ Describe photos** window.
 
 ## 3. Manual installation
 
@@ -149,10 +185,12 @@ Windows:
 # Python 3.10+ from https://www.python.org/downloads/ (tick "Add python.exe to PATH")
 # Ollama from https://ollama.com/download
 cd labellula
+python -m venv .venv                          # separate environment, as the installer does
+.venv\Scripts\activate
 python -m pip install -r requirements.txt
 python -m labellula verifica --configura      # is the PC suitable, and which model
 python -m labellula modelli                   # downloads only the suitable models
-python -m labellula prova                     # real speed on an example photo
+python -m labellula prova                     # real speed on three example photos
 python -m labellula server
 ```
 exiftool (optional) from <https://exiftool.org/>, renamed `exiftool.exe` and placed in the PATH.
@@ -261,6 +299,10 @@ The web page can also change `archivio.radice` (**Set as archive** button): it f
    ← → to browse.
 6. **Ask**: type a question in the search field («when were we in Turin?») and press **Ask** (§6).
 7. Filters: **Resolution** (up to 1, 1–3, 3–6, 6–10, over 10 megapixels) and **Sharpness** (sharp, slightly soft, blurred or shaken: a rough estimate) help pick the best photos to publish or to digitise again.
+   **Device** (0.4.0) groups photos by what took them, read from the EXIF data: 📱 phones and tablets, 📷 cameras,
+   🔭 telescopes, 🚁 drones, 🎥 action cams, 🖨️ scanners, 🌡️ thermal cameras. Pick a precise model («📱 Apple iPhone 12 Pro Max»)
+   or a whole type («All: phones and tablets»); in the record the **Device** line is a button showing all the photos taken
+   with that device. Names are cleaned up («NIKON CORPORATION NIKON D750» → «Nikon D750»).
 8. Other tools: **Only to be checked** (records with doubts of the model), **☆ Save search**, **Export CSV**,
    **?** for help.
 9. **Closing.** When you close the browser, Labellula closes by itself after 3 minutes (unless it is describing
@@ -342,6 +384,30 @@ Generato con: qwen3-vl:8b-instruct (prompt v5.5)
 - Two photos with the same name and different extensions in the same folder (`IMG_1.jpg`, `IMG_1.png`) share the
   record name: the second is skipped and reported.
 
+### Who writes what (0.4.0, prompt v6)
+
+From 0.4.0 a record has two authors. Whatever can be worked out without a graphics card is computed by **the processor**; the model only writes what requires «looking» at the photo.
+
+| Section | Written by |
+|---|---|
+| PLACE AND PERIOD, OCCASION | processor: GPS, EXIF, folder and file names (with the source) |
+| SUBJECTS | processor: what is in the photo and, when recognisable, which one (SigLIP, locally) |
+| PEOPLE | processor: how many recognisable faces (OpenCV YuNet, locally) |
+| PHOTOGRAPHIC ASPECTS | processor: selfie, portrait, group, panorama, night, flash, format, quality, exposure |
+| technical footer | processor |
+| TITLE, DESCRIPTION, VISIBLE TEXT, CATEGORY, KEYWORDS, OBJECT, DOUBTS | model (graphics card, another PC or remote processing) |
+
+- Without a graphics card the processor part is already enough to search by date, place, occasion and number of people: `python -m labellula.processore [folders]` (about 9 photos per second with 12 processes).
+- The two parts can be written at different times, in any order: each creates the record if missing, fills in only its own sections and skips the photo if its part is already there. A `.lock` file prevents simultaneous writes.
+- Each part signs the footer with the Labellula version («Analizzato con: …», «Generato con: …»). Records from earlier versions (prompts v3–v5) stay valid; hand-corrected records are never touched.
+- **Converting old records without redoing the descriptions**: `python -m labellula.processore [folders] --converti --copia FOLDER`. The model's title, description, text, category, keywords and doubts stay; the processor recomputes place, occasion, people, aspects and technical data. The old PEOPLE text moves to the end of DESCRIPTION. A «Convertita:» line is added; `--copia` keeps the original records, `--prova` only counts.
+- **SUBJECTS** (from 0.4.0): the processor looks at the photo with SigLIP, a small model that compares the image with sentences, and writes what is there: «dog (Beagle); flowers (sunflower, probable); beach». Two steps: the **sorter** recognises about 30 classes (dog, cat, bird, flowers, trees, car, motorbike, work vehicles, computer, calculators and typewriters, aeroplane, boat, train, beach, mountain, sunset, church, document…) and only for the classes found does it open the **pack** with precise names (dog and cat breeds, flowers, trees, birds, insects, car and motorbike makes and models, forklifts and construction machines, vintage computers, calculators, typewriters and office machines). A name is written only when it clearly prevails; «probable» when unsure. Computers, office machines, cars and motorbikes (many similar models) need more confidence and always stay «probable».
+  - CPU only, no graphics card: about 0.1–0.2 s per photo and 210 MB of models, downloaded once into the models folder (sha256 checked). On the 3080 Ti with 6 processes, from 2.3 to 1.4 photos per second.
+  - Subjects are searchable together with the keywords. Screenshots are skipped.
+  - Each photo's SigLIP vector (1.5 KB) is kept in `vettori-soggetti.sqlite` in the data folder (`--vettori FILE` to change it), for finding similar photos and recognising new subjects later without reopening the photos.
+  - Turn off with `soggetti: attivi: false` in the config or `--senza-soggetti`.
+- The model writes about 30% less: on the same PC a photo goes from about 11 to about 8 seconds. `prompt: "v5"` now means v6; use `"v5.5"` for a record written entirely by the model.
+
 ## 8. Naming folders well
 
 The model reads folder names and Labellula **checks** them before passing them on:
@@ -354,18 +420,31 @@ The model reads folder names and Labellula **checks** them before passing them o
 
 Good examples: `2024/2024-08-11 holiday Netherlands Belgium France/2024-08-23 Geneva/`,
 `2022-03-19 Milan San Remo cycling race`. Names no list knows (`Home`, a company name) are explained in `luoghi_noti`.
+The same goes for **villages with fewer than 1,000 inhabitants**, which the offline list does not contain, e.g.
+`"Trail camera Gentè": "Genté, Charente, France"`.
+
+Folders that tell neither the place nor the event are ignored (only their date, if any, is kept): brands and devices
+(`Canon`, `Nikon`, `Apple`, `iPhone`, `Pixel`, `DJI`, `Drone`, `Telefono`), program folders (`DCIM`, `100APPLE`,
+`Screenshots`, `WhatsApp Images`) and generic collections (`Misc`, `Backup`, `Family`). Before, a `Canon` folder
+could be mistaken for the French village of Canon. File names exported by Apple Photos
+(`29F7566D-FB49-…_1_102_o.jpeg`) are no longer taken as descriptions.
 
 ## 9. Updating Labellula
 
 ```powershell
 cd labellula
 git pull
-python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements.txt    # without .venv (installs up to 0.3): python -m pip …
 ```
 Or download the ZIP again and rerun the installer: `config.yaml`, records and index are kept.
 On Linux and macOS `sh avvia-labellula.sh` updates the libraries by itself when needed. If the new version requires it, the search index rebuilds itself at the first start.
 
 Existing records stay valid. To apply the new prompt: **＋ Describe photos** › tick **Update records made with an older prompt**, or `python -m labellula descrivi --aggiorna` (records corrected by hand are never rewritten).
+
+### Which version do I have? Is there an update?
+- The version in use is shown at the bottom of the page («Labellula 0.3.1»), in the first line of the server log and with `python -m labellula --version`. Every record also states the version that wrote it («Labellula:» line in the footer).
+- Once a day Labellula asks GitHub for the latest published version: if it is newer, the page says so, with a link to what's new. GitHub only receives the request, no data about photos or records. To turn the check off: `aggiornamenti.controlla: false` in `config.yaml`.
+- How to read the numbers: **0.3.x** are fixes and small additions, update without worrying; **0.4** brings new features: read the [changelog](../CHANGELOG.md) before updating.
 
 ## 10. Common problems
 
@@ -398,11 +477,35 @@ Existing records stay valid. To apply the new prompt: **＋ Describe photos** �
   - The home network connection is not encrypted (http): do not use it on public networks and do not open port 8765
     to the internet.
 - `config.yaml`, the indexes (`dati/`), the records and the face registers are excluded from Git.
+- The only connection to the internet in local use is the update check, once a day, to GitHub (§9): no data about photos or records; turn it off with `aggiornamenti.controlla: false`.
 
-## 12. Face module (optional)
+## 12. Family: faces, family tree and kinship (0.4.0)
 
-Face recognition is a separate module, off by default, **not yet included in this version**. Biometric data are
-special category data under the GDPR (art. 9): they always stay on your PC.
+The **👪 Family** button on the search page opens the section that recognises family members in your photos,
+entirely on your PC and on the processor only (OpenCV with the YuNet and SFace models from OpenCV Zoo, about 40 MB
+downloaded the first time). Steps: **find faces in photos** (hours for large archives; it can be stopped and resumed);
+**people**, guided questions one at a time (you, spouse, children, parents and in-laws, siblings, grandparents,
+others) that build a family tree, shown as a chart with lines linking parents, children and couples or as a list by generation; **who is it?**, naming groups of similar faces;
+**check**, answering the doubtful cases; **update records**, which writes «Persone riconosciute: Paolo (figlio, 9 anni)»
+at the end of each record so you can search by name or kinship. Tree, confirmations and faces live in `volti.cartella_db`
+(default `dati/volti`) with automatic `.bak` copies. Biometric data are special category data under the GDPR
+(art. 9): they always stay on your PC, even with remote processing or another computer's Ollama; the Family section
+does not use the network (apart from downloading the two models the first time). The page shows a notice about this,
+reopened from «Face privacy» at the bottom.
+
+**Requirements**: no graphics card needed, and the section is part of the free version. A PC with 4 GB of memory and
+a reasonably recent processor is enough. The face search uses half of the processor cores: about 9 photos per second
+on a 16-core desktop, a few per second on a 4-core laptop. Let it run overnight for tens of thousands of photos.
+«Update records» writes names only into existing records (photos already described), so searching by name needs the
+photos to be described first. If you catalogue photos of people outside your family, get their consent first;
+deleting the `volti.cartella_db` folder erases tree, confirmations and faces.
+
+### 📖 Book: the staging folder for a photo book
+
+The **📖 Book** button (with the number of chosen photos) opens `libro.html`. In the search, hovering a photo shows **＋📖**, and the open record has **＋ Book**: the photo is **copied** into the book folder with the shooting date and time at the start of the name, so the folder is already in order. HEIC becomes JPG; the original is never touched.
+- The folder is set on the page (`libro.cartella` in the config; default Documents/«Libro - foto scelte»); it can never be inside the photo archive. Each folder is a book; photos copied there by hand count too.
+- Removed photos go to `_tolte` (nothing is deleted). **Prepare for printing** copies everything into «Da stampare», numbered 001, 002… by date, ready for the photo book website.
+- **Import the selection** adds the photos chosen in the `_sfoglia.html` page of a Time Book (`scelta_stampa.csv`).
 
 ## 13. Cataloguing for museums and archives: ICCD F and PST records
 

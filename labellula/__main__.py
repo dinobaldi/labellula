@@ -138,17 +138,26 @@ def cmd_modelli(cfg, args) -> int:
     return 0
 
 
+# foto di esempio per la misura: soggetti diversi, una con molte scritte (più lenta)
+PROVA_FOTO = ("09_insetti-e-natura.jpg", "17_viaggi-e-vacanze.jpg", "21_documenti-e-libri.jpg")
+
+
 def cmd_prova(cfg, args) -> int:
-    """Descrive una foto di esempio in una cartella temporanea e misura il tempo vero su questo computer."""
+    """Descrive alcune foto di esempio in una cartella temporanea e misura il tempo vero su questo computer.
+    La misura usa foto DIVERSE da quella del riscaldamento: con la stessa foto Ollama riusa la memoria della
+    prima risposta e il tempo risultava la metà di quello reale (segnalazione di Luca Salviati, Mac M2 Pro:
+    22 s nella prova, 43 s sulle foto vere)."""
     import json
     import shutil
     import tempfile
     import time
     from .descrizione import Opzioni, descrivi_foto
     from .motori import ErroreMotore, MotoreOllama
-    esempio = Path(__file__).resolve().parent.parent / "examples" / "foto" / "03_hardware-vintage.jpg"
-    if not esempio.exists():
-        print(f"Foto di esempio non trovata: {esempio}")
+    cartella_esempi = Path(__file__).resolve().parent.parent / "examples" / "foto"
+    esempio = cartella_esempi / "03_hardware-vintage.jpg"
+    da_misurare = [cartella_esempi / n for n in PROVA_FOTO if (cartella_esempi / n).exists()]
+    if not esempio.exists() or not da_misurare:
+        print(f"Foto di esempio non trovate in {cartella_esempi}")
         return 2
     modello = args.modello or cfg["modello"]["nome"]
     from .hardware import avvia_ollama
@@ -162,24 +171,29 @@ def cmd_prova(cfg, args) -> int:
     with tempfile.TemporaryDirectory() as d:
         cartella = Path(d) / "2022-05-12 ctrlalt.museum Pavia"
         cartella.mkdir()
-        foto = cartella / esempio.name
-        shutil.copy(esempio, foto)
+        for f in [esempio, *da_misurare]:
+            shutil.copy(f, cartella / f.name)
         opzioni = Opzioni.da_config(cfg)
         opzioni.radice = Path(d)
         print(f"Prova con {modello}.")
         print("1/2 Carico il modello nella scheda video e descrivo la foto una prima volta "
               "(può volerci un minuto o due, la finestra resta ferma: è normale)…", flush=True)
         t_carico = time.time()
-        descrivi_foto(foto, motore, opzioni)                 # 1ª volta: carica il modello in memoria
+        descrivi_foto(cartella / esempio.name, motore, opzioni)   # 1ª volta: carica il modello in memoria
         print(f"    fatto in {time.time() - t_carico:.0f} s.", flush=True)
-        print("2/2 Misuro la velocità sulla stessa foto…", flush=True)
-        t0 = time.time()
-        _, dubbio, titolo = descrivi_foto(foto, motore, opzioni)
-        secondi = round(time.time() - t0, 1)
+        print(f"2/2 Misuro la velocità su {len(da_misurare)} foto diverse…", flush=True)
+        tempi = []
+        for f in da_misurare:
+            t0 = time.time()
+            _, dubbio, titolo = descrivi_foto(cartella / f.name, motore, opzioni)
+            tempi.append(time.time() - t0)
+            print(f"    {f.name}: {tempi[-1]:.0f} s", flush=True)
+        secondi = round(sum(tempi) / len(tempi), 1)
     giudizio = ("ottimo" if secondi <= 12 else "buono" if secondi <= 25 else "lento" if secondi <= 60
                 else "troppo lento per un archivio")
     print(f"Fatto: {secondi} s a foto ({giudizio}). Titolo: «{titolo}».")
     print(f"Per 1.000 foto servono circa {secondi * 1000 / 3600:.1f} ore; per 10.000 circa {secondi * 10000 / 3600:.0f} ore.")
+    print("Stima indicativa: foto con molte scritte o molto dettagliate possono richiedere più tempo.")
     f = cfg.cartella_dati / "hardware.json"
     try:
         dati = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
@@ -384,6 +398,8 @@ def main(argv=None) -> int:
     ap.add_argument("indirizzo", nargs="?", metavar="argomento",
                     help="usa-ollama: indirizzo dell'Ollama (es. 192.168.1.20) o «locale»; chiedi: la domanda; "
                          "valuta: prepara o riepilogo; cartella-schede: nascosta o visibile; profilo: museo o generale")
+    from . import __version__
+    ap.add_argument("--version", action="version", version=f"Labellula {__version__}")
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--porta", type=int)
     ap.add_argument("--non-aprire", action="store_true", help="non apre il browser")
@@ -409,7 +425,7 @@ def main(argv=None) -> int:
     ap.add_argument("--distanza", type=int, default=6, help="doppioni: differenza massima tra le impronte (0-7)")
     ap.add_argument("--quante", type=int, default=200, help="valuta prepara: quante foto")
     ap.add_argument("--schede", help="valuta prepara: cartelle di schede da confrontare, separate da virgole")
-    ap.add_argument("--prompt", choices=["v4", "v5"], help="descrivi: versione del prompt: v5 (scrive nelle schede «v5.5», è la predefinita) oppure v4")
+    ap.add_argument("--prompt", choices=["v4", "v5", "v6"], help="descrivi: versione del prompt: v6 (predefinita: il modello scrive titolo, descrizione, testi, categoria, parole chiave e dubbi; il resto il processore), v5 (scheda tutta del modello, «v5.5») oppure v4")
     args = ap.parse_args(argv)
     percorso = Path(args.config)
     if not percorso.exists() and percorso.name == "config.yaml":

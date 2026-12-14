@@ -31,7 +31,7 @@ Labellula guarda ogni foto con un modello di intelligenza artificiale e scrive u
 **Per musei, archivi e collezioni** Labellula parla la lingua della catalogazione: prepara **bozze di schede secondo gli standard dell'ICCD** (Istituto Centrale per il Catalogo e la Documentazione del Ministero della Cultura, normative 4.00 **F – Fotografia** e **PST – Patrimonio scientifico e tecnologico**), con le sigle, i vocabolari e i campi obbligatori ufficiali, e scrive i metadati nello standard internazionale **IPTC/XMP**. È la sua caratteristica distintiva: [vedi sotto](#per-musei-archivi-e-collezioni-gli-standard-della-catalogazione).
 
 > **Cosa serve, prima di tutto.**
-> - **Gratis sul tuo PC**, se hai una **scheda video con circa 12 GB di memoria**: NVIDIA RTX 3060 12 GB o superiore (provato su RTX 3080 Ti), oppure un Mac Apple Silicon con almeno 16 GB (non ancora provato). Le foto non escono mai dal computer. Senza una scheda video adatta Labellula si installa lo stesso, ma descrivere le foto diventa troppo lento: va bene solo per provarne poche.
+> - **Gratis sul tuo PC**, se hai una **scheda video con circa 12 GB di memoria**: NVIDIA RTX 3060 12 GB o superiore (provato su RTX 3080 Ti e 4070 Ti), anche **da 8 GB** se il PC ha almeno 16 GB di RAM (provato su Quadro RTX 4000: ~27 s a foto), oppure un Mac Apple Silicon con almeno 16 GB (provato su M2 Pro: ~43 s a foto). Prove di Luca Salviati nella [guida](docs/GUIDA.md#prove-su-altri-computer). Le foto non escono mai dal computer. Senza una scheda video adatta Labellula si installa lo stesso, ma descrivere le foto diventa troppo lento: va bene solo per provarne poche.
 > - **Senza scheda video adatta: elaborazione remota a crediti** *(sperimentale)*. Le foto vengono descritte dalla GPU di Labellula: al server arriva solo una copia ridotta senza metadati, che non viene salvata, e la scheda torna subito sul tuo PC. La ricerca resta gratuita e sul tuo computer. **I crediti sostengono [ctrlalt.museum](https://ctrlalt.museum/).**
 
 Il nome viene da *label* (etichetta) e *libellula*. **Labellula è un progetto italiano**, ideato e sviluppato a Pavia da Dino Baldi per sostenere [ctrlalt.museum](https://ctrlalt.museum/), il museo dell'informatica dell'associazione culturale comPVter. Sito: **labellula.it** (in preparazione).
@@ -157,7 +157,9 @@ Il servizio è **sperimentale**: gira su poche GPU messe a disposizione da volon
 
 **Usa i nomi delle cartelle, verificandoli.** In molti archivi la catalogazione è già nelle cartelle (`2024-02-04 gara karate Torino`). Labellula confronta la data della cartella con l'EXIF e il luogo con il GPS e con un elenco offline di 145.000 località (anche con i nomi italiani: Ginevra = Genève), e passa al modello informazioni già pesate: "confermato", "presunto", "in contrasto". Su 22 foto reali il luogo "non determinabile" è sceso da 12 (prompt v4) a 6 (v5).
 
-**Cerca.** Per parole (senza badare ad accenti e maiuscole, con radici e sinonimi) e per significato (`bge-m3`): "automobile rossa" trova anche "spider color fiamma". Filtri per categoria, anni, cartella, persona, risoluzione e nitidezza; foto simili; esportazione CSV. Su 27.000 schede le ricerche rispondono in meno di 0,1 s.
+**Cerca.** Per parole (senza badare ad accenti e maiuscole, con radici e sinonimi) e per significato (`bge-m3`): "automobile rossa" trova anche "spider color fiamma". Filtri per categoria, anni, cartella, persona, strumento (telefono, fotocamera, telescopio, drone…), risoluzione e nitidezza, sei ordinamenti; foto simili; esportazione CSV. Su 27.000 schede le ricerche rispondono in meno di 0,1 s.
+
+**Famiglia e volti** *(0.4.0, facoltativo)*. Albero genealogico con domande guidate e nomi ai volti: ogni scheda dice chi c'è, con parentela ed età alla data della foto, e la ricerca trova «Marco al mare» o «la nonna». Tutto sul tuo computer, mai all'elaborazione remota; non serve una scheda video. Con **📖 Libro** le foto scelte si copiano in una cartella per il fotolibro.
 
 **In cinque lingue.** Pagina e schede in italiano, English, Français, Deutsch ed Español, da un menu a discesa. La ricerca per significato funziona anche tra lingue diverse.
 
@@ -182,7 +184,7 @@ Il servizio è **sperimentale**: gira su poche GPU messe a disposizione da volon
 
 ## Documentazione
 - [Guida completa](docs/GUIDA.md): installazione, configurazione, uso, problemi frequenti ([PDF](docs/Labellula-Guida.pdf)) · English: [Guide](docs/GUIDE.md) ([PDF](docs/Labellula-Guide.pdf))
-- [Novità](CHANGELOG.md)
+- [Novità](CHANGELOG.md) · la versione in uso è scritta in fondo alla pagina, che avvisa quando ne esce una nuova. **0.3.x** = correzioni, si aggiorna senza pensarci; **0.4** = funzioni nuove, leggi prima le novità
 - [Licenze di terze parti](docs/LICENZE.md)
 - [Come contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md)
 - [Esempi di schede, compresi gli errori del modello](examples/README.md)

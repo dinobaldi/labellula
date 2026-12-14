@@ -18,10 +18,11 @@ from . import foto as F
 from .indice import trova_foto
 from .modifica import corretta_a_mano
 from .motori import Risposta
+from .scrittura import descritta
 
-VERSIONE_PROMPT = "v5"   # predefinita; "v4" resta per confronto e compatibilità
+VERSIONE_PROMPT = "v6"   # predefinita dalla 0.4.0; "v5" (scheda tutta del modello) e "v4" restano per confronto
 # Etichetta scritta nelle schede: cambia a ogni modifica del testo del prompt, così si sa sempre cosa ha generato cosa
-ETICHETTE = {"v4": "v4", "v5": "v5.5"}   # v5.3: senza cartelle niente «(dalla cartella)»; v5.4: EXIF non ripetuti, luce non inventata; v5.5: «non determinabile» senza fonte
+ETICHETTE = {"v4": "v4", "v5": "v5.5", "v6": "v6.0"}   # v5.3: senza cartelle niente «(dalla cartella)»; v5.4: EXIF non ripetuti, luce non inventata; v5.5: «non determinabile» senza fonte
 
 
 LINGUE = {"it": "italiano", "en": "English", "fr": "français", "de": "Deutsch", "es": "español"}
@@ -145,6 +146,38 @@ Rules:
 - Light: describe the kind of light (natural, artificial, flash) only if it can be recognised from the image; if not, do not mention it.
 - Documents, books and screens: title, author or publisher if legible, language, kind of document. Do not transcribe personal data such as addresses or ID numbers: write "[personal data]"."""
 
+# ---- prompt v6 (0.4.0): luogo e periodo, occasione, persone e aspetti fotografici li scrive il processore
+# (processore.py), gratis e senza scheda video; il modello scrive solo ciò che richiede di «vedere» la foto.
+SEZIONI_DEL_PROCESSORE = ("LUOGO E PERIODO:", "OCCASIONE:", "PERSONE:", "ASPETTI FOTOGRAFICI:",
+                          "PLACE AND DATE:", "OCCASION:", "PEOPLE:", "PHOTOGRAPHIC ASPECTS:")
+
+
+def _prompt_v6(p5: str, en: bool) -> str:
+    righe = [r for r in p5.splitlines() if not r.startswith(SEZIONI_DEL_PROCESSORE)]
+    out = []
+    for r in righe:
+        if r.startswith(("- Se le informazioni danno un luogo", "- If the information gives a place")):
+            r = ("- Use the place and the occasion of the information, even if only presumed, in the TITLE and the "
+                 "KEYWORDS when they are consistent with the image." if en else
+                 "- Usa il luogo e l'occasione delle informazioni, anche se solo presunti, nel TITOLO e nelle PAROLE "
+                 "CHIAVE quando sono coerenti con l'immagine.")
+        elif r.startswith(("- Se il luogo preciso non è noto", "- If the exact place is unknown")):
+            r = ("- Place and date, occasion, number of faces and technical aspects are already written in the record by "
+                 "the program: do not write separate sections for them." if en else
+                 "- Luogo e periodo, occasione, numero di volti e aspetti tecnici li scrive già il programma nella scheda: "
+                 "non scrivere sezioni apposta.")
+        elif r.startswith(("DESCRIZIONE:", "DESCRIPTION:")):
+            r += (" If there are people: how many, approximate age, what they are doing and how they are dressed "
+                  "(uniforms, team or event shirts); do not recognise anyone and do not give names." if en else
+                  " Se ci sono persone: quante, età approssimativa, cosa fanno e come sono vestite (divise, maglie di "
+                  "squadre o di eventi); non riconoscere nessuno e non dare nomi.")
+        out.append(r)
+    return "\n".join(out)
+
+
+PROMPT_V6 = _prompt_v6(PROMPT_V5, False)
+PROMPT_V6_EN = _prompt_v6(PROMPT_V5_EN, True)
+
 AVVISO_RIPETIZIONE = (
     "[ATTENZIONE: il modello ha ripetuto una frase all'infinito e la risposta "
     "è stata troncata. Descrizione probabilmente incompleta, da rigenerare o "
@@ -159,8 +192,8 @@ def componi_prompt(foto: Path, info: F.InfoFoto, contesto_fotografo: str, catego
     """`con_percorso=False` toglie cartella, nome del file e luogo: da usare con un motore remoto
     se l'utente non vuole che quei dati escano dal PC. `lingua`: lingua della scheda (solo prompt v5).
     `profilo="museo"`: sezione OGGETTO con la terminologia catalografica (solo prompt v5)."""
-    if versione == "v5":
-        return _prompt_v5(info, contesto_fotografo, categorie, con_percorso, luoghi_noti, lingua, profilo)
+    if versione in ("v5", "v6"):
+        return _prompt_v5(info, contesto_fotografo, categorie, con_percorso, luoghi_noti, lingua, profilo, versione)
     righe = []
     if contesto_fotografo:
         righe.append(f"- Il fotografo: {contesto_fotografo}")
@@ -226,7 +259,7 @@ OGGETTO_EN = ("OBJECT: only if the photo documents an object (instrument, machin
 
 
 def _prompt_v5(info: F.InfoFoto, contesto_fotografo: str, categorie: list[str], con_percorso: bool,
-               luoghi_noti: dict | None = None, lingua: str = "it", profilo: str = "") -> str:
+               luoghi_noti: dict | None = None, lingua: str = "it", profilo: str = "", versione: str = "v5") -> str:
     r = []
     if contesto_fotografo:
         r.append(f"- Profilo del fotografo: {contesto_fotografo}")
@@ -241,6 +274,7 @@ def _prompt_v5(info: F.InfoFoto, contesto_fotografo: str, categorie: list[str], 
         r.append(NESSUNA_CARTELLA_EN if lingua not in ("", "it") else NESSUNA_CARTELLA)
     quando = info.quando if ha_cartelle else info.quando.replace(" (prova a dedurla dalla cartella)", "")
     r.append(f"- Data e ora dello scatto: {quando}")
+    r.append(riga_data_odierna(lingua))
     lat = info.exif.get("GPSLatitude") if isinstance(info.exif.get("GPSLatitude"), (int, float)) else None
     sm = F.stagione_momento(F.data_exif(info.exif), lat)
     if sm:
@@ -253,17 +287,41 @@ def _prompt_v5(info: F.InfoFoto, contesto_fotografo: str, categorie: list[str], 
         en = lingua not in ("", "it")
         nome = {"Panoramica": "panoramic", "Orizzontale": "landscape", "Verticale": "portrait", "Quadrata": "square"}.get(formato, formato) if en else formato.lower()
         r.append(f"- {'Image format' if en else 'Formato della foto'}: {nome} ({info.metriche.get('larghezza')}×{info.metriche.get('altezza')} px)")
+    if (info.metriche or {}).get("termica"):
+        r.append("- Thermal image (thermal camera): colours or greys show temperature, it is not a black-and-white "
+                 "photo; the low resolution is normal for the sensor" if lingua not in ("", "it") else
+                 "- Immagine termica (termocamera): colori o grigi indicano la temperatura, non è una foto in bianco "
+                 "e nero; la bassa risoluzione è normale per il sensore")
     camera = " ".join(str(x) for x in (info.exif.get("Make"), info.exif.get("Model")) if x)
     tecnica = " · ".join(str(x) for x in (camera, info.exif.get("LensModel"), F.scatto(info.exif)) if x)
     if tecnica:
         r.append(f"- Fotocamera e scatto (dati EXIF, già scritti nella scheda: non ripeterli): {tecnica}")
     if lingua not in ("", "it"):
         nome = NOMI_IN_INGLESE.get(lingua, "English")
+        if versione == "v6":
+            return PROMPT_V6_EN.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie), lingua=nome,
+                                       oggetto=OGGETTO_EN.format(lingua=nome) if museo else "",
+                                       quante="seven" if museo else "six")
         return PROMPT_V5_EN.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie), lingua=nome,
                                    oggetto=OGGETTO_EN.format(lingua=nome) if museo else "",
                                    quante="eleven" if museo else "ten")
+    if versione == "v6":
+        return PROMPT_V6.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie),
+                                oggetto=OGGETTO if museo else "", quante="sette" if museo else "sei")
     return PROMPT_V5.format(contesto="\n".join(r) + "\n", categorie=", ".join(categorie),
                             oggetto=OGGETTO if museo else "", quante="undici" if museo else "dieci")
+
+
+def riga_data_odierna(lingua: str = "it", oggi=None) -> str:
+    """Il modello ha una data di addestramento più vecchia e senza questa riga segnala in DUBBI le foto
+    recenti come «data futura» (segnalazione di Luca Salviati)."""
+    from datetime import date
+    oggi = oggi or date.today()
+    if lingua not in ("", "it"):
+        return (f"- Today's date: {oggi:%d/%m/%Y}. Photos taken up to today are normal: never call a date "
+                "up to today «future» or the camera clock wrong just because it is recent")
+    return (f"- Data di oggi: {oggi:%d/%m/%Y}. Le foto scattate fino a oggi sono normali: non scrivere mai che "
+            "una data fino a oggi è «futura» o che l'orologio è sbagliato solo perché è recente")
 
 
 def degenerata(testo: str) -> bool:
@@ -308,7 +366,7 @@ def piede(foto: Path, info: F.InfoFoto, modello: str, versione: str = "v4", ling
     if s:
         righe.append(f"Scatto: {s}")
     righe.append(f"Dimensioni: {m['larghezza']}x{m['altezza']} px ({m['formato']})")
-    righe.append("Qualità: " + F.qualita(m["larghezza"], m["altezza"], m.get("nitidezza")))
+    righe.append("Qualità: " + F.qualita(m["larghezza"], m["altezza"], m.get("nitidezza"), m.get("termica", False)))
     righe.append(f"Peso file: {m['peso_mb']:.2f} MB")
     righe.append(f"Luminosità media: {m['luminosita']:.1f}/255")
     if "phash" in m:
@@ -318,6 +376,8 @@ def piede(foto: Path, info: F.InfoFoto, modello: str, versione: str = "v4", ling
     if info.indizi and info.indizi.riga_piede():
         righe.append(f"Indizi dalle cartelle: {info.indizi.riga_piede()}")
     righe.append(f"Generato con: {modello} (prompt {etichetta(versione, lingua, profilo)})")
+    from . import __version__
+    righe.append(f"Labellula: {__version__}")
     return righe
 
 
@@ -353,11 +413,49 @@ def descrivi_foto(foto: Path, motore, opzioni: "Opzioni") -> tuple[Path, bool, s
     senza_cartelle = not (motore.locale or opzioni.percorso_al_remoto) or not info.indizi or info.indizi.vuoti
     testo = (AVVISO_RIPETIZIONE if da_verificare else "") + ripulisci(r.testo, senza_cartelle)
     dest = file_scheda(foto, opzioni.cartella_txt)
-    scrivi_scheda(dest, testo, piede(foto, info, motore.nome, opzioni.versione, opzioni.lingua, opzioni.radice,
-                                       opzioni.profilo))
+    if opzioni.versione == "v6":
+        scrivi_parte_modello(dest, foto, info, im, testo, motore.nome, opzioni)
+    else:
+        # v4/v5: la scheda è tutta del modello; le righe aggiunte da altri (persone riconosciute…) restano
+        from .scrittura import aggiorna_scheda, scomponi, ORDINE_IT, ORDINE_EN
+        av, sez, _, _ = scomponi(testo + "\n\n---\n")
+        righe = piede(foto, info, motore.nome, opzioni.versione, opzioni.lingua, opzioni.radice, opzioni.profilo)
+        aggiorna_scheda(dest, sezioni=sez, piede=righe, avviso=av,
+                        chiavi_piede=frozenset(r.split(":", 1)[0] for r in righe) | {"Analizzato con"},
+                        togli_sezioni=frozenset(ORDINE_IT + ORDINE_EN + [""]))
     import re
     m = re.search(r"^\s*(?:TITOLO|TITLE):\s*(.+)$", testo, re.M)
     return dest, da_verificare, (m.group(1).strip() if m else "")
+
+
+SEZIONI_DEL_MODELLO = {"TITOLO", "DESCRIZIONE", "TESTI VISIBILI", "CATEGORIA", "PAROLE CHIAVE", "OGGETTO", "DUBBI",
+                       "TITLE", "DESCRIPTION", "VISIBLE TEXT", "CATEGORY", "KEYWORDS", "OBJECT", "DOUBTS"}
+
+
+def scrivi_parte_modello(dest: Path, foto: Path, info: F.InfoFoto, im, testo: str, modello: str, opzioni: "Opzioni"):
+    """v6: il modello scrive solo le sue sezioni. Se la parte del processore manca (foto nuova), la fa adesso:
+    ha la precedenza e non costa niente alla scheda video."""
+    from . import __version__
+    from . import processore as P
+    from .scrittura import PIEDE_PROCESSORE, aggiorna_scheda, analizzata, coda, scomponi
+    av, sez, _, _ = scomponi(testo + "\n\n---\n")
+    sez = {k: v for k, v in sez.items() if k in SEZIONI_DEL_MODELLO}       # se ne scrive altre, si ignorano
+    righe = [f"Generato con: {modello} (prompt {etichetta(opzioni.versione, opzioni.lingua, opzioni.profilo)})"
+             f" · Labellula {__version__}", f"Labellula: {__version__}"]
+    chiavi = {"Generato con", "Labellula"}
+    c = coda(dest)
+    # anche le schede del prompt completo (v3-v5): quelle sezioni le aveva scritte il modello, ora le rifà il processore
+    if not analizzata(dest) or any(f"(prompt v{n}" in c for n in (3, 4, 5)):
+        if P._det is None and opzioni.cartella_modelli:
+            P.prepara_volti(opzioni.cartella_modelli)
+        if P._sog is None and opzioni.cartella_modelli and getattr(opzioni, "soggetti", True):
+            P.prepara_soggetti(opzioni.cartella_modelli)
+        sez_p, piede_p = P.parte_processore(foto, info, im, opzioni.radice, opzioni.lingua)
+        sez = {**sez, **sez_p}
+        righe = [r for r in piede_p if not r.startswith("Labellula:")] + righe
+        chiavi |= PIEDE_PROCESSORE
+    aggiorna_scheda(dest, sezioni=sez, piede=righe, chiavi_piede=chiavi, avviso=av,
+                    togli_sezioni=frozenset(SEZIONI_DEL_MODELLO | {""}))
 
 
 # ---------------------------------------------------------------- lotto
@@ -373,6 +471,8 @@ class Opzioni:
     luoghi_noti: dict = field(default_factory=dict)   # "Casa" -> "abitazione del fotografo a ..."
     lingua: str = "it"                                 # lingua delle schede: it, en, fr, de, es
     profilo: str = ""                                  # "museo": sezione OGGETTO con terminologia catalografica
+    cartella_modelli: Path | None = None               # modelli dei volti (per contare le persone, v6)
+    soggetti: bool = True                              # soggetti riconosciuti dal processore (SigLIP)
 
     @classmethod
     def da_config(cls, cfg) -> "Opzioni":
@@ -383,9 +483,18 @@ class Opzioni:
                    categorie=_categorie(d.get("categorie"), str(d.get("lingua") or "it")),
                    lingua=str(d.get("lingua") or "it") if str(d.get("lingua") or "it") in LINGUE else "it",
                    percorso_al_remoto=bool(d.get("percorso_al_remoto", False)),
-                   versione=str(d.get("prompt") or VERSIONE_PROMPT),
+                   versione=_versione_config(d.get("prompt")),
+                   cartella_modelli=(cfg.cartella_db_volti or cfg.cartella_dati / "volti") / "modelli",
+                   soggetti=bool((cfg.dati.get("soggetti") or {}).get("attivi", True)),
                    profilo="museo" if str(d.get("profilo") or "").lower() == "museo" else "",
                    luoghi_noti={str(k): str(v) for k, v in (d.get("luoghi_noti") or {}).items()})
+
+
+def _versione_config(v) -> str:
+    """«v5» nei config scritti prima della 0.4.0 voleva dire «la versione predefinita»: ora è la v6.
+    Per la scheda tutta scritta dal modello si mette «v5.5»; «v4» resta la v4."""
+    v = str(v or VERSIONE_PROMPT).strip().lower()
+    return {"v5": VERSIONE_PROMPT, "v5.5": "v5", "": VERSIONE_PROMPT}.get(v, v if v in ETICHETTE else VERSIONE_PROMPT)
 
 
 def generata_con(scheda: Path) -> str:
@@ -423,8 +532,8 @@ def da_fare(radice: Path, estensioni, salta_cartelle, cartella_txt: str, rifai: 
             doppi.append(f)
             continue
         visti.add(dest)
-        if not dest.exists():
-            lista.append(f)
+        if not dest.exists() or (not descritta(dest) and not corretta_a_mano(dest)):
+            lista.append(f)             # senza scheda, o con la sola parte del processore
         elif (rifai or (aggiorna_a and generata_con(dest) != aggiorna_a)) and not corretta_a_mano(dest):
             lista.append(f)             # le schede corrette a mano non si riscrivono mai
     return totale, lista, doppi

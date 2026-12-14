@@ -33,6 +33,7 @@ SEZIONI = {
     "CATEGORIA": "categoria",
     "OCCASIONE": "occasione",
     "PERSONE": "persone",
+    "SOGGETTI": "soggetti",       # 0.4.0: soggetti riconosciuti dal processore
     "ASPETTI FOTOGRAFICI": "fotografia",
     "PAROLE CHIAVE": "parole_chiave",
     "DUBBI": "dubbi",
@@ -45,6 +46,7 @@ SEZIONI = {
     "OCCASION": "occasione",
     "CATEGORY": "categoria",
     "PEOPLE": "persone",
+    "SUBJECTS": "soggetti",
     "PHOTOGRAPHIC ASPECTS": "fotografia",
     "KEYWORDS": "parole_chiave",
     "DOUBTS": "dubbi",
@@ -69,6 +71,7 @@ class Scheda:
     occasione: str = ""       # v5
     fotografia: str = ""      # v5: aspetti fotografici
     dubbi: str = ""           # v5
+    soggetti: str = ""        # 0.4.0: dal processore («cane (Labrador Retriever); fiori»)
     oggetto: str = ""         # v5 con profilo museo: «Definizione: …; Denominazione: …; Costruttore: …»
     piede: dict = field(default_factory=dict)
     avviso: bool = False

@@ -70,10 +70,24 @@ done
 [ -z "$PORTA" ] && { echo "Nessuna porta libera tra 8765 e 8775."; exit 1; }
 
 if ! risponde "$PORTA"; then
-  nohup "$PY" -m labellula server --config "$CONFIG" --porta "$PORTA" --non-aprire > dati/server.log 2>&1 &
-  echo $! > dati/server.pid
+  # Un server di questa cartella già partito (per esempio mentre ricostruisce l'indice dopo un aggiornamento)
+  # non è ancora in ascolto: si aspetta quello invece di avviarne un secondo.
+  PID=$(cat dati/server.pid 2>/dev/null)
+  if [ -n "$PID" ] && ps -p "$PID" -o command= 2>/dev/null | grep -q "labellula server"; then
+    P=$(ps -p "$PID" -o command= | sed -n 's/.*--porta \([0-9]*\).*/\1/p'); [ -n "$P" ] && PORTA=$P
+  else
+    nohup "$PY" -m labellula server --config "$CONFIG" --porta "$PORTA" --non-aprire > dati/server.log 2>&1 &
+    PID=$!
+    echo $PID > dati/server.pid
+  fi
+  # Di solito risponde in pochi secondi; dopo un aggiornamento ricostruisce l'indice di ricerca e con molte schede
+  # o un disco lento può volerci parecchio: si aspetta finché il server è vivo, fino a 2 ore.
   i=0
-  while [ $i -lt 60 ] && ! risponde "$PORTA"; do sleep 0.5; i=$((i + 1)); done
+  while ! risponde "$PORTA" && kill -0 "$PID" 2>/dev/null && [ $i -lt 7200 ]; do
+    [ $i -eq 15 ] && echo "Labellula sta preparando l'indice di ricerca (primo avvio o dopo un aggiornamento): può richiedere diversi minuti, il browser si aprirà da solo."
+    [ $((i % 60)) -eq 0 ] && touch dati/avvio.lock 2>/dev/null       # il blocco resta «fresco» mentre si aspetta
+    sleep 1; i=$((i + 1))
+  done
   risponde "$PORTA" || { echo "Labellula non si è avviata: guarda dati/server.log"; exit 1; }
 fi
 URL="http://localhost:$PORTA/"

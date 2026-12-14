@@ -24,12 +24,14 @@ GB = 1024 ** 3
 
 # Modelli consigliati per fascia di memoria video (GB), dal più grande al più piccolo.
 MODELLI = [
-    {"nome": "qwen3-vl:8b-instruct", "disco_gb": 6.2, "vram_gb": 11, "nota": "qualità piena (provato: RTX 3080 Ti 12 GB, ~8 s a foto)"},
+    {"nome": "qwen3-vl:8b-instruct", "disco_gb": 6.2, "vram_gb": 11, "nota": "qualità piena (provato: RTX 3080 Ti 12 GB ~8 s a foto, Mac M2 Pro 16 GB ~43 s a foto)"},
     {"nome": "qwen3-vl:4b-instruct", "disco_gb": 3.3, "vram_gb": 6, "nota": "più piccolo: schede meno ricche di dettagli"},
 ]
 EMBEDDING = {"nome": "bge-m3", "disco_gb": 1.2, "nota": "ricerca per significato; va bene anche senza GPU"}
 OLLAMA_GB = 2.0          # spazio occupato dal programma Ollama (circa)
 RAM_MINIMA_GB = 8
+VRAM_8GB = 7.5          # le schede «da 8 GB» dichiarano tra 7,6 e 8 GB
+RAM_PER_8GB = 16        # RAM per tenere la parte del modello che non sta nella scheda video
 
 
 @dataclass
@@ -54,6 +56,7 @@ class Rapporto:
     ollama_attivo: bool = False
     modelli_presenti: list[str] = field(default_factory=list)
     verdetto: str = ""         # "ok", "limite", "da_provare", "insufficiente"
+    parziale_in_ram: bool = False   # modello pieno su una scheda da 8 GB: una parte gira nella RAM
     modello_consigliato: str = ""
     da_scaricare_gb: float = 0.0
     motivi: list[str] = field(default_factory=list)
@@ -66,7 +69,8 @@ class Rapporto:
 # ------------------------------------------------------------------ esecuzione dei comandi
 def _esegui(cmd: list[str], timeout: int = 20) -> str:
     try:
-        r = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -281,6 +285,11 @@ def valuta(r: Rapporto) -> Rapporto:
             if migliore.vram_gb >= m["vram_gb"]:
                 scelto = m
                 break
+        # NVIDIA da 8 GB con RAM abbondante: il modello pieno gira con circa il 20% in RAM (prova di Luca Salviati,
+        # Quadro RTX 4000 8 GB + 128 GB di RAM: 28 foto su 28, 26,8 s a foto, 7,66 GB di memoria video su 8)
+        if (scelto is not MODELLI[0] and migliore.marca == "nvidia" and migliore.vram_gb >= VRAM_8GB
+                and (r.ram_gb or 0) >= RAM_PER_8GB):
+            scelto, r.parziale_in_ram = MODELLI[0], True
         if scelto is None:
             r.motivi.append(f"{migliore.nome}: {migliore.vram_gb} GB di memoria video, ne servono almeno "
                             f"{MODELLI[-1]['vram_gb']}")
@@ -301,6 +310,11 @@ def valuta(r: Rapporto) -> Rapporto:
         r.verdetto = "da_provare"
         r.consiglio = (f"{migliore.nome} potrebbe funzionare con Ollama, ma non è garantito: installa e lancia "
                        "`python -m labellula prova` prima di descrivere tutto l'archivio.")
+    elif scelto is MODELLI[0] and r.parziale_in_ram:
+        r.verdetto = "ok"
+        r.consiglio = (f"Questo computer può descrivere le foto in locale con {scelto['nome']}: con 8 GB di memoria "
+                       "video una parte del modello va nella RAM, quindi è un po' più lento (provato: Quadro RTX 4000 "
+                       "8 GB, ~27 s a foto). Chiudi giochi e programmi di grafica mentre descrive.")
     elif scelto is MODELLI[0]:
         r.verdetto = "ok"
         r.consiglio = f"Questo computer può descrivere le foto in locale con {scelto['nome']}: {scelto['nota']}."

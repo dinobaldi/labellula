@@ -21,8 +21,9 @@ from pathlib import Path
 
 from .ids import id_foto
 from .schede import leggi_file
+from .strumenti import ORDINE_TIPI, icona, nome_strumento, tipo_strumento
 
-SCHEMA_VERSIONE = "4"   # cambia quando cambiano le colonne: un indice più vecchio viene ricostruito all'avvio
+SCHEMA_VERSIONE = "5"   # cambia quando cambiano le colonne: un indice più vecchio viene ricostruito all'avvio
 
 
 def da_ricostruire(file_indice: Path) -> bool:
@@ -47,10 +48,12 @@ CREATE TABLE foto (
     persone_testo TEXT, parole_chiave TEXT, persone_riconosciute TEXT,
     modello TEXT, avviso INTEGER,
     titolo TEXT, occasione TEXT, fotografia TEXT, dubbi TEXT,
-    corretta INTEGER, phash TEXT, nitidezza REAL, megapixel REAL, oggetto TEXT
+    corretta INTEGER, phash TEXT, nitidezza REAL, megapixel REAL, oggetto TEXT,
+    strumento TEXT, tipo_strumento TEXT
 );
 CREATE INDEX foto_anno ON foto(anno);
 CREATE INDEX foto_categoria ON foto(categoria);
+CREATE INDEX foto_strumento ON foto(strumento);
 CREATE VIRTUAL TABLE fts USING fts5(
     descrizione, testi, luogo, parole_chiave, cartella, persone_riconosciute,
     titolo, occasione, fotografia, oggetto,
@@ -78,13 +81,21 @@ def trova_foto(radice: Path, estensioni, salta_cartelle, ricorsiva: bool = True)
 
 
 def persone_per_foto(registro_file: Path | None) -> dict[str, list[str]]:
+    """{id foto: ["Marco Rossi (figlio)", "Paolo (figlio, probabile)"]}: nome e parentela si cercano entrambi."""
     if not registro_file or not registro_file.exists():
         return {}
     from .registro import carica
-    out: dict[str, set[str]] = {}
-    for vid, persona in carica(registro_file).assegnati.items():
-        out.setdefault(vid.rsplit("#face", 1)[0], set()).add(persona)
-    return {k: sorted(v) for k, v in out.items()}
+    reg = carica(registro_file)
+    info = (reg.note or {}).get("persone", {})
+    probabili = set((reg.note or {}).get("probabili", []))
+    out: dict[str, dict[str, bool]] = {}
+    for vid, persona in reg.assegnati.items():
+        voci = out.setdefault(vid.rsplit("#face", 1)[0], {})
+        voci[persona] = voci.get(persona, True) and vid in probabili      # basta un volto certo per essere certa
+    def etichetta(nome, prob):
+        det = [x for x in ((info.get(nome) or {}).get("parentela", ""), "probabile" if prob else "") if x]
+        return nome + (f" ({', '.join(det)})" if det else "")
+    return {k: [etichetta(n, pr) for n, pr in sorted(v.items(), key=lambda x: (x[1], x[0]))] for k, v in out.items()}
 
 
 def _megapixel(dimensioni: str) -> float | None:
@@ -101,9 +112,11 @@ def _numero(s: str) -> float | None:
 
 
 def con_derivati(r: dict) -> dict:
-    """Aggiunge i campi calcolati: testo alternativo."""
+    """Aggiunge i campi calcolati: testo alternativo, icona dello strumento."""
     from .modifica import testo_alternativo
     r["testo_alternativo"] = testo_alternativo(r.get("titolo") or "", r.get("descrizione") or "")
+    if r.get("strumento"):
+        r["icona_strumento"] = icona(r.get("tipo_strumento") or "")
     return r
 
 
@@ -115,7 +128,11 @@ def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
     file_indice.parent.mkdir(parents=True, exist_ok=True)
     tmp = file_indice.with_name(file_indice.name + ".tmp")
     if tmp.exists():
-        tmp.unlink()
+        try:
+            tmp.unlink()
+        except PermissionError as ex:          # Windows: il file è aperto da un'altra ricostruzione in corso
+            raise RuntimeError("Un'altra ricostruzione dell'indice è già in corso: aspetta che finisca "
+                               "(Labellula si aprirà da sola).") from ex
     persone = persone_per_foto(registro_file)
     con = sqlite3.connect(tmp)
     con.executescript(SCHEMA)
@@ -127,16 +144,19 @@ def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
         if not txt.exists():
             continue
         s = leggi_file(txt)
+        strumento = nome_strumento(s.piede.get("Fotocamera", ""))
         fid = id_foto(radice, foto)
         cartella = fid.rsplit("/", 1)[0] if "/" in fid else ""
         righe.append((
             fid, cartella, foto.name, s.anno(cartella), s.data_iso, s.categoria,
-            s.descrizione, s.testi, s.luogo, s.persone, s.parole_chiave,
-            " | ".join(persone.get(fid, [])), s.modello, int(s.avviso),
+            s.descrizione, s.testi, s.luogo, s.persone,
+            "; ".join(x for x in (s.parole_chiave, s.soggetti) if x),   # i soggetti si cercano con le parole chiave
+            " | ".join(persone.get(fid) or [x.strip() for x in s.piede.get("Persone riconosciute", "").split(";")
+                                            if x.strip()]), s.modello, int(s.avviso),
             s.titolo, s.occasione, s.fotografia, s.dubbi,
             int(bool(s.piede.get("Corretta a mano"))), s.piede.get("Hash percettivo", ""),
             _numero(s.piede.get("Nitidezza (indice)", "")), _megapixel(s.piede.get("Dimensioni", "")),
-            s.oggetto,
+            s.oggetto, strumento, tipo_strumento(strumento),
         ))
         n_schede += 1
         if n_schede % 2000 == 0:
@@ -144,8 +164,9 @@ def costruisci(radice: Path, file_indice: Path, cartella_txt: str = "_txt",
     con.executemany(
         "INSERT INTO foto (id_foto, cartella, nome, anno, data, categoria, descrizione, testi, luogo,"
         " persone_testo, parole_chiave, persone_riconosciute, modello, avviso,"
-        " titolo, occasione, fotografia, dubbi, corretta, phash, nitidezza, megapixel, oggetto)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", righe)
+        " titolo, occasione, fotografia, dubbi, corretta, phash, nitidezza, megapixel, oggetto,"
+        " strumento, tipo_strumento)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", righe)
     con.execute("INSERT INTO fts(fts) VALUES ('rebuild')")
     info = {"radice": str(radice), "creato": time.strftime("%Y-%m-%d %H:%M:%S"), "schema": SCHEMA_VERSIONE,
             "foto": str(n_foto), "schede": str(n_schede), "volti": "1" if persone else "0"}
@@ -239,10 +260,23 @@ class Filtri:
     anno_da: int | None = None
     anno_a: int | None = None
     persona: str = ""
+    strumento: str = ""          # nome dello strumento («Apple iPhone 15 Pro») o «tipo:telefono» per tutti i telefoni
     cartella: str = ""          # id della cartella (relativo alla radice): include le sottocartelle
     da_verificare: bool = False  # solo schede con avviso o con dubbi dichiarati dal modello
     risoluzione: str = ""        # classe di foto.CLASSI_MP: "1", "3", "6", "10", "10+"
     nitidezza: str = ""          # classe di foto.CLASSI_NITIDEZZA: "sfocata", "poco", "nitida"
+    ordine: str = ""             # "" = pertinenza (o data recente senza testo); vedi ORDINI
+
+
+# ordinamenti dei risultati: chiave -> ORDER BY (le foto senza data vanno sempre in fondo)
+ORDINI = {
+    "data_recenti": "COALESCE(foto.data, '') = '', foto.data DESC, foto.id_foto",
+    "data_vecchie": "COALESCE(foto.data, '') = '', foto.data ASC, foto.id_foto",
+    "nome": "foto.nome COLLATE NOCASE, foto.id_foto",
+    "cartella": "foto.cartella COLLATE NOCASE, foto.nome COLLATE NOCASE",
+    "nitidezza": "foto.nitidezza IS NULL, foto.nitidezza DESC, foto.id_foto",
+    "risoluzione": "foto.megapixel IS NULL, foto.megapixel DESC, foto.id_foto",
+}
 
 
 class Indice:
@@ -266,12 +300,38 @@ class Indice:
             "SELECT categoria AS valore, count(*) AS n FROM foto GROUP BY categoria ORDER BY n DESC")]
         anni = [r[0] for r in c.execute(
             "SELECT DISTINCT anno FROM foto WHERE anno IS NOT NULL ORDER BY anno")]
+        # una voce per persona (non per età): «Marco Rossi (figlio, 9 anni)» e «… 10 anni» → «Marco Rossi (figlio)»
         conteggio: dict[str, int] = {}
+        parentela: dict[str, dict[str, int]] = {}
         for (v,) in c.execute("SELECT persone_riconosciute FROM foto WHERE persone_riconosciute != ''"):
+            nomi = set()
             for p in v.split(" | "):
-                conteggio[p] = conteggio.get(p, 0) + 1
-        persone = [{"valore": k, "n": n} for k, n in sorted(conteggio.items(), key=lambda x: -x[1])]
-        return {"categorie": cat, "anni": anni, "persone": persone}
+                nome, _, det = p.partition(" (")
+                nome = nome.strip()
+                if not nome:
+                    continue
+                nomi.add(nome)
+                rel = [x.strip() for x in det.rstrip(")").split(",") if x.strip()
+                       and x.strip() != "probabile" and not re.search(r"\d|\banni?\b|\bmesi?\b", x)]
+                if rel:
+                    d = parentela.setdefault(nome, {})
+                    d[rel[0]] = d.get(rel[0], 0) + 1
+            for nome in nomi:
+                conteggio[nome] = conteggio.get(nome, 0) + 1
+        def etichetta(nome):
+            d = parentela.get(nome)
+            return f"{nome} ({max(d, key=d.get)})" if d else nome
+        persone = [{"valore": k, "etichetta": etichetta(k), "n": n}
+                   for k, n in sorted(conteggio.items(), key=lambda x: -x[1])]
+        # strumenti che hanno scattato, raggruppati per tipo (telefoni, fotocamere, telescopi…)
+        strumenti = [{"valore": r[0], "tipo": r[1] or "altro", "icona": icona(r[1]), "n": r[2]} for r in c.execute(
+            "SELECT strumento, tipo_strumento, count(*) AS n FROM foto WHERE coalesce(strumento, '') != '' "
+            "GROUP BY strumento ORDER BY n DESC")]
+        tipi = {}
+        for x in strumenti:
+            tipi[x["tipo"]] = tipi.get(x["tipo"], 0) + x["n"]
+        tipi = [{"tipo": t, "icona": icona(t), "n": tipi[t]} for t in ORDINE_TIPI if t in tipi]
+        return {"categorie": cat, "anni": anni, "persone": persone, "strumenti": strumenti, "tipi_strumento": tipi}
 
     @staticmethod
     def _filtri_sql(f: Filtri) -> tuple[list[str], list]:
@@ -285,9 +345,17 @@ class Indice:
         if f.anno_a:
             where.append("foto.anno <= ?")
             par.append(int(f.anno_a))
-        if f.persona:
-            where.append("(' | ' || foto.persone_riconosciute || ' | ') LIKE ?")
-            par.append(f"% | {f.persona} | %")
+        if f.persona:      # «Marco Rossi (figlio, 9 anni)» → tutte le foto di Marco Rossi, a ogni età
+            nome = f.persona.split(" (")[0].strip()
+            where.append("((' | ' || foto.persone_riconosciute || ' | ') LIKE ? OR "
+                         "(' | ' || foto.persone_riconosciute || ' | ') LIKE ?)")
+            par += [f"% | {nome} | %", f"% | {nome} (%"]
+        if f.strumento.startswith("tipo:"):
+            where.append("foto.tipo_strumento = ?")
+            par.append(f.strumento[5:])
+        elif f.strumento:
+            where.append("foto.strumento = ?")
+            par.append(f.strumento)
         if f.cartella:
             where.append("(foto.cartella = ? OR substr(foto.cartella, 1, ?) = ?)")
             par += [f.cartella, len(f.cartella) + 1, f.cartella + "/"]
@@ -358,9 +426,30 @@ class Indice:
                 for pos, i in enumerate(lista):
                     punteggio[i] = punteggio.get(i, 0.0) + 1.0 / (60 + pos)
             ordinati = sorted(punteggio, key=lambda i: -punteggio[i])
+        if f.ordine in ORDINI and ordinati:   # stessi risultati, in un altro ordine
+            ordinati = self._riordina(ordinati, f.ordine)
         inizio = (pagina - 1) * per_pagina
         return {"totale": len(ordinati), "pagina": pagina, "per_pagina": per_pagina, "modo": modo,
                 "risultati": self._righe(ordinati[inizio:inizio + per_pagina])}
+
+    def _riordina(self, ids: list[str], chiave: str) -> list[str]:
+        """Stessi risultati in un altro ordine (ricerca per significato): stesse regole di ORDINI."""
+        righe = {}
+        for n in range(0, len(ids), 500):
+            blocco = ids[n:n + 500]
+            for r in self._con.execute(f"SELECT id_foto, data, nome, cartella, nitidezza, megapixel FROM foto "
+                                       f"WHERE id_foto IN ({','.join('?' * len(blocco))})", blocco):
+                righe[r[0]] = r
+        low = lambda s: (s or "").lower()  # noqa: E731
+        chiavi = {
+            "data_recenti": lambda r: (not r[1], "".join(chr(0x10FFFF - ord(c)) for c in (r[1] or "")), r[0]),
+            "data_vecchie": lambda r: (not r[1], r[1] or "", r[0]),
+            "nome": lambda r: (low(r[2]), r[0]),
+            "cartella": lambda r: (low(r[3]), low(r[2])),
+            "nitidezza": lambda r: (r[4] is None, -(r[4] or 0), r[0]),
+            "risoluzione": lambda r: (r[5] is None, -(r[5] or 0), r[0]),
+        }
+        return [r[0] for r in sorted(righe.values(), key=chiavi[chiave])]
 
     def _cerca_parole(self, f: Filtri, pagina: int, per_pagina: int) -> dict:
         where, par = self._filtri_sql(f)
@@ -371,7 +460,9 @@ class Indice:
         base = "FROM foto JOIN fts ON fts.rowid = foto.id" if q else "FROM foto"
         cond = (" WHERE " + " AND ".join(where)) if where else ""
         ordine = f"bm25(fts, {PESI_BM25})" if q else "foto.data DESC, foto.id_foto"
-        vicini = _query_vicinanza(f.testo) if q else ""
+        vicini = _query_vicinanza(f.testo) if q and f.ordine not in ORDINI else ""
+        if f.ordine in ORDINI:
+            ordine = ORDINI[f.ordine]
         par_ordine = []
         if vicini:
             ordine = "CASE WHEN foto.id IN (SELECT rowid FROM fts WHERE fts MATCH ?) THEN 0 ELSE 1 END, " + ordine

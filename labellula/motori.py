@@ -35,6 +35,7 @@ class MotoreOllama:
         self.url = url.rstrip("/")
         self.nome = modello
         self.timeout = timeout
+        self._caldo = False
 
     def controlla(self) -> None:
         try:
@@ -46,7 +47,34 @@ class MotoreOllama:
             raise ErroreMotore(f"Modello '{self.nome}' non trovato in Ollama (ollama pull {self.nome}). "
                                f"Presenti: {', '.join(nomi) or 'nessuno'}")
 
+    CARICAMENTO_MAX = 1800    # secondi per caricare il modello su un PC lento (solo CPU, disco lento)
+
+    def carica_modello(self) -> bool:
+        """Carica il modello in memoria prima della prima foto, se non c'è già. Così il caricamento (minuti,
+        su un PC senza scheda video) non si somma alla prima descrizione e non supera il timeout
+        (segnalazione di Luca Salviati: 601 s alla prima foto dopo «ollama stop»)."""
+        try:
+            caricati = requests.get(f"{self.url}/api/ps", timeout=5).json().get("models", [])
+            if any(m.get("name") == self.nome or m.get("model") == self.nome for m in caricati):
+                return False
+            requests.post(f"{self.url}/api/generate", json={"model": self.nome, "keep_alive": "30m"},
+                          timeout=self.CARICAMENTO_MAX).raise_for_status()
+            return True
+        except requests.RequestException:
+            return False             # se non si riesce a precaricare, ci pensa la prima descrizione
+
     def descrivi(self, jpeg: bytes, prompt: str, ripetizioni: float = 1.1, lunghezza: int = 900) -> Risposta:
+        if not self._caldo:
+            self._caldo = True
+            self.carica_modello()
+        try:
+            return self._descrivi(jpeg, prompt, ripetizioni, lunghezza)
+        except requests.Timeout:
+            if not self.carica_modello():   # il modello era sparito dalla memoria: ricaricato, si riprova
+                raise
+            return self._descrivi(jpeg, prompt, ripetizioni, lunghezza)
+
+    def _descrivi(self, jpeg: bytes, prompt: str, ripetizioni: float, lunghezza: int) -> Risposta:
         r = requests.post(
             f"{self.url}/api/chat",
             json={
@@ -117,6 +145,8 @@ class MotoreRemoto:
     senza metadati e il prompt (senza cartelle, nomi di file e GPS, salvo `percorso_al_remoto`);
     la foto non viene salvata e la scheda viene scritta qui, accanto alla foto."""
     locale = False
+    TENTATIVI = 4             # la stessa richiesta, ripetuta se la rete cade
+    ATTESA_RISPOSTA = 150     # secondi di lettura: più dei 60 che il relay tiene aperta la richiesta
 
     def __init__(self, url: str, codice: str, timeout: int = 900):
         self.url = url.rstrip("/")
@@ -149,19 +179,36 @@ class MotoreRemoto:
             raise ErroreMotore("Crediti esauriti per questo codice. Per altri crediti: donazione su ctrlalt.museum/ctrlalter/ e conferma a dino@compvter.it.")
 
     def descrivi(self, jpeg: bytes, prompt: str, ripetizioni: float = 1.1, lunghezza: int = 900) -> Risposta:
+        """Manda la foto al servizio e aspetta la scheda. Ogni foto ha un identificativo di richiesta: se la
+        rete cade o va in timeout si ripete la stessa richiesta e il servizio restituisce lo stesso lavoro,
+        così il risultato non va perso e il credito non viene scalato due volte (segnalazione di Luca Salviati)."""
         import time
+        import uuid
         corpo = {"jpeg": base64.b64encode(jpeg).decode(), "prompt": prompt,
-                 "ripetizioni": ripetizioni, "lunghezza": lunghezza}
-        try:
-            r = requests.post(f"{self.url}/v1/descrivi", json=corpo, headers=self._intestazioni(), timeout=120)
-            fine = time.time() + self.timeout
-            while r.status_code == 202:                  # in coda: si aspetta il risultato
+                 "ripetizioni": ripetizioni, "lunghezza": lunghezza, "richiesta": uuid.uuid4().hex}
+        fine = time.time() + self.timeout
+        r, ultimo = None, None
+        for tentativo in range(self.TENTATIVI):
+            if tentativo:
                 if time.time() > fine:
-                    raise ErroreMotore("Il servizio remoto non ha risposto in tempo.")
-                time.sleep(2)
-                r = requests.get(f"{self.url}/v1/lavori/{r.json()['id']}", headers=self._intestazioni(), timeout=60)
-        except requests.RequestException as ex:
-            raise ErroreMotore(f"Servizio remoto non raggiungibile: {ex}")
+                    break
+                time.sleep(min(2 ** tentativo, 10))
+            try:
+                r = requests.post(f"{self.url}/v1/descrivi", json=corpo, headers=self._intestazioni(),
+                                  timeout=(15, self.ATTESA_RISPOSTA))
+                while r.status_code == 202:              # in coda: si aspetta il risultato
+                    if time.time() > fine:
+                        raise ErroreMotore("Il servizio remoto non ha risposto in tempo.")
+                    time.sleep(2)
+                    r = requests.get(f"{self.url}/v1/lavori/{r.json()['id']}", headers=self._intestazioni(),
+                                     timeout=(15, self.ATTESA_RISPOSTA))
+                break
+            except (requests.Timeout, requests.ConnectionError) as ex:
+                r, ultimo = None, ex                     # si riprova con lo stesso identificativo
+            except requests.RequestException as ex:
+                raise ErroreMotore(f"Servizio remoto non raggiungibile: {ex}")
+        if r is None:
+            raise ErroreMotore(f"Servizio remoto non raggiungibile ({tentativo + 1} tentativi): {ultimo}")
         if r.status_code == 402:
             raise ErroreMotore("Crediti esauriti per questo codice.")
         if r.status_code == 401:

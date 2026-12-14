@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labellula · Famiglia</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/svg+xml" href="marchio.svg">
+<style>
+  .fam-main { max-width: 1100px; margin: 0 auto; }
+  .fam-titolo { font-size: 20px; font-weight: 600; margin: 0; }
+  .fam-box { background: var(--carta); border: 1px solid var(--bordo); border-radius: 10px; box-shadow: var(--ombra);
+             padding: 14px 18px; margin: 12px 0; }
+  .fam-box h2 { font-size: 17px; margin: 0 0 8px; font-weight: 600; }
+  .fam-box h3 { font-size: 14px; margin: 14px 0 6px; color: var(--tenue); text-transform: uppercase; letter-spacing: .5px; }
+  .schede-fam { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--bordo); margin-top: 8px; }
+  .schede-fam button { border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: none;
+                       padding: 8px 14px; color: var(--tenue); }
+  .schede-fam button[aria-selected="true"] { background: var(--carta); border-color: var(--bordo); color: var(--testo);
+                                             font-weight: 600; margin-bottom: -1px; }
+  .schede-fam .num { display: inline-block; width: 20px; height: 20px; line-height: 20px; border-radius: 50%; text-align: center;
+                     background: var(--bordo); color: var(--testo); font-size: 12px; margin-right: 6px; }
+  .schede-fam button[aria-selected="true"] .num { background: var(--accento); color: var(--accento-testo); }
+  .domanda { border-left: 4px solid var(--accento); }
+  .domanda .q { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .domanda .passo { font-size: 12px; color: var(--tenue); }
+  .riga-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+  .riga-form label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--tenue); margin: 0; }
+  .riga-form input, .riga-form select { min-width: 0; color: var(--testo); font-size: 15px; }
+  .riga-form input.nome { width: 160px; } .riga-form input.nato { width: 165px; }
+  .opz { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; font-size: 13px !important; color: var(--testo) !important; }
+  .fatte { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .persona-chip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px 3px 3px; border-radius: 999px;
+                  border: 1px solid var(--bordo); background: var(--carta); color: var(--testo); font-size: 14px; cursor: pointer; }
+  .persona-chip:hover { border-color: var(--accento); }
+  .persona-chip img, .persona-chip .vuoto { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--bordo);
+                       display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: var(--tenue); }
+  .persona-chip small { color: var(--tenue); }
+  .generazione { margin: 6px 0 14px; }
+  .generazione > b { display: block; font-size: 12px; color: var(--tenue); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+  .gen-persone { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .coppia { display: flex; border: 1px dashed var(--accento); border-radius: 12px; padding: 3px; gap: 3px; }
+  .coppia .persona { box-shadow: none; }
+  .persona { width: 132px; border: 1px solid var(--bordo); border-radius: 10px; background: var(--carta); padding: 8px;
+             text-align: center; cursor: pointer; box-shadow: var(--ombra); color: var(--testo); font: inherit; }
+  .persona:hover, .persona:focus-visible { border-color: var(--accento); outline: none; }
+  .persona.io { outline: 2px solid var(--accento); }
+  .persona img, .persona .vuoto { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--bordo);
+                     display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; font-size: 26px; color: var(--tenue); }
+  .persona .n { font-weight: 600; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+  .persona .r { color: var(--accento); font-size: 12px; }
+  .persona .d { color: var(--tenue); font-size: 12px; }
+  .volti { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin: 10px 0; }
+  .volto { position: relative; border: 2px solid var(--bordo); border-radius: 8px; overflow: hidden; background: var(--carta);
+           padding: 0; cursor: pointer; text-align: left; color: var(--testo); font: inherit; }
+  .volto img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--bordo); }
+  .volto .info { font-size: 11px; color: var(--tenue); padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .volto.escluso { border-color: #c0392b; }
+  .volto.escluso img { opacity: .35; filter: grayscale(1); }
+  .volto.escluso::after { content: "✕"; position: absolute; top: 4px; right: 8px; color: #c0392b; font-size: 26px; font-weight: 700; }
+  .volti.piccoli { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; max-height: 300px; overflow: auto; }
+  .volti.piccoli .info { font-size: 10px; }
+  .scelte { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .voce { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: start; padding: 10px 0;
+          border-bottom: 1px solid var(--bordo); }
+  .voce img { width: 130px; height: 130px; object-fit: cover; border-radius: 8px; background: var(--bordo); }
+  .voce .domanda-volto { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .voce .esito-voce { margin-top: 6px; font-weight: 600; color: var(--accento); }
+  .voce.risolta img { opacity: .6; }
+  .contatori { display: flex; gap: 22px; flex-wrap: wrap; }
+  .contatori div b { display: block; font-size: 22px; font-weight: 600; }
+  .contatori div span { color: var(--tenue); font-size: 12px; }
+  table.tab { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.tab th, table.tab td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--bordo); }
+  table.tab .num { text-align: right; }
+  table.tab a { color: var(--accento); }
+  .errore { background: #fde2e1; color: #7a1d17; padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
+  @media (prefers-color-scheme: dark) { .errore { background: #4a1d1a; color: #ffd6d2; } }
+  .fam-lavoro { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .fam-lavoro progress { flex: 1 1 200px; height: 10px; accent-color: var(--accento); }
+  .messaggi { font-size: 12px; color: var(--tenue); margin: 6px 0 0; font-family: ui-monospace, Consolas, monospace;
+              white-space: pre-wrap; max-height: 120px; overflow: auto; }
+  .legami li { display: flex; gap: 8px; align-items: center; margin: 2px 0; }
+  .ok { color: var(--accento); font-weight: 600; }
+  .avviso-volti { border-left: 4px solid var(--accento); }
+  .avviso-volti p { margin: 6px 0; }
+  .piede button.link { background: none; border: none; padding: 0; color: var(--accento); text-decoration: underline; cursor: pointer; font: inherit; box-shadow: none; }
+  .vista-albero { display: inline-flex; border: 1px solid var(--bordo); border-radius: 8px; overflow: hidden; }
+  .vista-albero[hidden] { display: none; }
+  .vista-albero button { border: none; border-radius: 0; background: none; padding: 5px 11px; color: var(--tenue); box-shadow: none; }
+  .vista-albero button + button { border-left: 1px solid var(--bordo); }
+  .vista-albero button[aria-pressed="true"] { background: var(--accento); color: var(--accento-testo); }
+  .albero-tela { overflow: auto; max-height: 78vh; border: 1px solid var(--bordo); border-radius: 10px; background: var(--sfondo); margin-top: 8px; }
+  .albero-tela svg { display: block; margin: 0 auto; }
+  .legenda-albero { font-size: 12px; color: var(--tenue); margin: 6px 0 0; }
+  .g-carta { cursor: pointer; }
+  .g-carta:focus { outline: none; }
+  .g-carta rect { fill: var(--carta); stroke: var(--bordo); stroke-width: 1.5; }
+  .g-carta.morto rect { fill: var(--sfondo); stroke: var(--tenue); }
+  .g-carta.senza rect { stroke-dasharray: 4 3; }
+  .g-carta.io rect { stroke: var(--accento); stroke-width: 3; }
+  .g-carta:hover rect, .g-carta:focus-visible rect { stroke: var(--accento); stroke-width: 3; }
+  .g-carta text { text-anchor: middle; fill: var(--testo); font-size: 12px; }
+  .g-carta .n { font-weight: 600; font-size: 13px; }
+  .g-carta .r { fill: var(--accento); }
+  .g-carta .d { fill: var(--tenue); font-size: 11px; }
+  .g-carta .vuoto { fill: var(--bordo); }
+  .g-carta .ini { fill: var(--tenue); font-size: 26px; }
+  .g-linea { stroke: var(--tenue); stroke-width: 1.6; fill: none; }
+  .g-linea.dub { stroke-dasharray: 5 4; }
+  .g-unione { stroke: var(--accento); stroke-width: 2.4; }
+  @media (max-width: 600px) { .voce { grid-template-columns: 90px 1fr; } .voce img { width: 90px; height: 90px; } }
+</style>
+</head>
+<body>
+<header class="barra">
+  <a class="marchio" href="./" title="Torna alla ricerca" style="text-decoration:none"><img src="marchio.svg" alt="" width="34" height="34">Labellula</a>
+  <h1 class="fam-titolo">👪 Famiglia</h1>
+  <span class="spazio"></span>
+  <a class="pulsante" href="./">← Torna alla ricerca</a>
+</header>
+
+<main class="fam-main">
+  <section class="fam-box avviso-volti" id="avviso-volti" hidden aria-labelledby="av-titolo">
+    <h2 id="av-titolo">🔒 I volti restano su questo computer</h2>
+    <p>I volti sono dati biometrici: Labellula li cerca e li riconosce solo qui, con il processore del PC. Non vengono mai mandati a un servizio remoto, neanche se per descrivere le foto usi l'elaborazione remota o l'Ollama di un altro computer.</p>
+    <p><b>Non serve una scheda video.</b> Bastano un PC con 4 GB di memoria e un processore di questi anni: la ricerca dei volti fa qualche foto al secondo, quindi con decine di migliaia di foto lasciala lavorare una notte. Le volte successive guarda solo le foto nuove.</p>
+    <p>Usala per le foto della tua famiglia. Se catalogi foto di altre persone (un'associazione, un archivio, un museo), prima serve il loro consenso: per la legge europea (GDPR, art. 9) i dati biometrici sono dati particolari.</p>
+    <p class="tenue piccolo">Albero, conferme e volti stanno in <code id="av-cartella"></code>: per cancellare tutto basta eliminare quella cartella. Le foto non vengono mai modificate.</p>
+    <div class="scelte"><button id="av-ok" type="button" class="principale">Ho capito</button></div>
+  </section>
+
+  <section class="fam-box" id="riquadro-volti" aria-live="polite">
+    <div class="contatori" id="contatori"></div>
+    <p id="volti-testo" class="tenue"></p>
+    <div id="volti-azioni" class="scelte"></div>
+    <div id="lavoro-fam" hidden>
+      <div class="fam-lavoro"><b id="lf-titolo"></b> <span id="lf-fase" class="tenue"></span>
+        <progress id="lf-barra" max="1"></progress>
+        <button id="lf-ferma" type="button">Ferma</button></div>
+      <div id="lf-messaggi" class="messaggi"></div>
+    </div>
+    <div id="esito-lavoro"></div>
+  </section>
+
+  <nav class="schede-fam" role="tablist" aria-label="Passi">
+    <button type="button" role="tab" data-scheda="persone" aria-selected="true"><span class="num">1</span>Le persone</button>
+    <button type="button" role="tab" data-scheda="chi" aria-selected="false"><span class="num">2</span>Chi è?</button>
+    <button type="button" role="tab" data-scheda="controlla" aria-selected="false"><span class="num">3</span>Controlla</button>
+    <button type="button" role="tab" data-scheda="schede" aria-selected="false"><span class="num">4</span>Aggiorna le schede</button>
+  </nav>
+
+  <!-- 1 · Le persone -->
+  <section id="s-persone" role="tabpanel">
+    <div id="domanda" class="fam-box domanda" hidden></div>
+    <div class="fam-box">
+      <div class="dialogo-piede" style="margin-top:0">
+        <h2 style="margin:0">L'albero di famiglia</h2>
+        <span class="vista-albero" role="group" aria-label="Vista dell'albero"><button type="button" data-vista="grafico" aria-pressed="true">🌳 Albero</button><button type="button" data-vista="elenco" aria-pressed="false">☰ Elenco</button></span>
+        <span id="zoom-albero" class="vista-albero" role="group" aria-label="Zoom"><button type="button" id="b-zoom-meno" title="Rimpicciolisci" aria-label="Rimpicciolisci">−</button><button type="button" id="b-zoom-piu" title="Ingrandisci" aria-label="Ingrandisci">＋</button></span>
+        <span class="spazio"></span>
+        <button id="b-rivedi" type="button">Rivedi le domande</button>
+        <button id="b-aggiungi" type="button">＋ Aggiungi una persona</button>
+      </div>
+      <p class="tenue piccolo">Fai clic su una persona per correggere nome, data di nascita e legami. La parentela è calcolata rispetto a te ed è quella che compare nelle schede e nella ricerca.</p>
+      <div id="albero"></div>
+    </div>
+  </section>
+
+  <!-- 2 · Chi è? -->
+  <section id="s-chi" role="tabpanel" hidden>
+    <div class="fam-box">
+      <h2>Chi è?</h2>
+      <p class="tenue">Labellula ha raggruppato i volti che si somigliano e compaiono in più cartelle. Dimmi chi è: bastano poche risposte perché riconosca la persona in tutto l'archivio, anche da piccola. Se un volto del gruppo non è della stessa persona, fai clic sul volto per escluderlo.</p>
+      <div id="gruppo"></div>
+    </div>
+    <div class="fam-box" id="altro-box" hidden>
+      <div class="dialogo-piede" style="margin-top:0"><h2 style="margin:0">Volti segnati come «non di famiglia» <span id="altro-n" class="tenue"></span></h2>
+        <span class="spazio"></span><button type="button" id="altro-mostra">Rivedi</button></div>
+      <p class="tenue piccolo">Se uno di questi volti è invece di famiglia, fai clic per togliere il segno: tornerà tra i volti da riconoscere.</p>
+      <div id="altro-volti" class="volti piccoli"></div>
+    </div>
+  </section>
+
+  <!-- 3 · Controlla -->
+  <section id="s-controlla" role="tabpanel" hidden>
+    <div class="fam-box">
+      <h2>Controlla il riconoscimento</h2>
+      <p class="tenue">Qui trovi i volti su cui Labellula è meno sicura. Ogni risposta corregge il riconoscimento di tutte le foto simili. Rispondi a quelle che vuoi, poi premi «Salva le risposte».</p>
+      <div id="controllo"></div>
+    </div>
+  </section>
+
+  <!-- 4 · Aggiorna le schede -->
+  <section id="s-schede" role="tabpanel" hidden>
+    <div class="fam-box">
+      <h2>Nomi e parentele nelle schede</h2>
+      <p class="tenue">Labellula scrive in fondo a ogni scheda chi compare nella foto, con la parentela e l'età («Persone riconosciute: Paolo (figlio, 9 anni)»), e aggiorna la ricerca: poi puoi cercare per nome o per parentela. Le foto non vengono toccate.</p>
+      <div id="schede-corpo"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-persona" class="dialogo" aria-labelledby="d-persona-t">
+  <form method="dialog" class="dialogo-testa"><h2 id="d-persona-t">Persona</h2><button aria-label="Chiudi">✕</button></form>
+  <div class="riga-form">
+    <label>Nome<input id="p-nome" class="nome" maxlength="40" autocomplete="off"></label>
+    <label>Cognome<input id="p-cognome" class="nome" maxlength="40" autocomplete="off"></label>
+    <label>Sesso<select id="p-sesso"><option value="">—</option><option value="M">maschio</option><option value="F">femmina</option></select></label>
+    <label>Nato/a il<input id="p-nato" class="nato" placeholder="1974 o 04/05/1974" maxlength="12" autocomplete="off"></label>
+  </div>
+  <div class="riga-form">
+    <label style="flex:1 1 220px">Nome nelle schede<input id="p-etichetta" maxlength="80" autocomplete="off"
+      title="Come compare nelle schede e nella ricerca: di solito nome e cognome"></label>
+    <label style="flex:1 1 160px">Parola nelle cartelle<input id="p-parola" maxlength="30" autocomplete="off"
+      title="La parola con cui compare nei nomi delle cartelle (di solito il nome): aiuta a riconoscerla"></label>
+  </div>
+  <label class="opz"><input id="p-nessuna" type="checkbox"> Non compare nelle foto (non cercarla)</label>
+  <label class="riga-form" style="display:block">Note <input id="p-note" maxlength="300" style="width:100%" autocomplete="off"></label>
+  <div id="p-legami-box">
+    <h3>Legami</h3>
+    <ul id="p-legami" class="legami servizio"></ul>
+    <div class="riga-form">
+      <label>È<select id="p-rel"></select></label>
+      <label>di<select id="p-altro"></select></label>
+      <button id="p-aggiungi-legame" type="button">＋ Aggiungi legame</button>
+    </div>
+  </div>
+  <div id="p-volti-box" hidden>
+    <h3>Volti confermati <span id="p-volti-n"></span></h3>
+    <p class="tenue piccolo">Se un volto non è di questa persona, fai clic per togliere la conferma.</p>
+    <div id="p-volti" class="volti piccoli"></div>
+  </div>
+  <div id="p-errore" class="errore" hidden></div>
+  <div class="dialogo-piede">
+    <button id="p-elimina" type="button">Elimina persona</button>
+    <button id="p-sono-io" type="button" class="link">Questa persona sono io</button>
+    <span class="spazio"></span>
+    <button id="p-annulla" type="button">Annulla</button>
+    <button id="p-salva" type="button" class="principale">Salva</button>
+  </div>
+</dialog>
+
+<footer class="piede"><span>Albero, conferme e volti restano su questo computer, nella cartella dei dati di Labellula: nessun dato lascia la macchina.</span> <button id="av-apri" type="button" class="link">Privacy dei volti</button></footer>
+<script src="i18n.js"></script>
+<script src="famiglia.js"></script>
+</body>
+</html>

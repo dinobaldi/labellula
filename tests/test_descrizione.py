@@ -72,7 +72,9 @@ class TestDescrizione(unittest.TestCase):
         s = leggi_file(file_scheda(self.foto, "_txt"))
         self.assertEqual(s.categoria, "hardware-vintage")
         self.assertEqual(s.data_iso, "2022-05-12")          # dal nome del file
-        self.assertIn("finto:1 (prompt v5.5)", s.modello)
+        self.assertIn("finto:1 (prompt v6.0)", s.modello)
+        self.assertIn("Lombardy", s.luogo)                  # LUOGO E PERIODO: lo scrive il processore (dal GPS)
+        self.assertNotIn("non determinabile", s.luogo)      # quello del modello si ignora
         self.assertIn("data 2022", s.piede.get("Indizi dalle cartelle", ""))
         self.assertIn("lat 45.18", s.piede.get("Luogo GPS", ""))
 
@@ -121,7 +123,7 @@ class TestDescrizione(unittest.TestCase):
         self._esegui(m)                                      # scheda v5.x
         self.assertEqual(self._esegui(m, aggiorna=True)["fatte"], 0)
         dest = file_scheda(self.foto, "_txt")
-        dest.write_text(dest.read_text(encoding="utf-8").replace("(prompt v5.5)", "(prompt v4)"), encoding="utf-8")
+        dest.write_text(dest.read_text(encoding="utf-8").replace("(prompt v6.0)", "(prompt v4)"), encoding="utf-8")
         self.assertEqual(self._esegui(m, aggiorna=True)["fatte"], 1)   # scheda v4: va rifatta
 
     def test_stagione_momento(self):
