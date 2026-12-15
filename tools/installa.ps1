@@ -70,7 +70,7 @@ Write-Host "Scarico le librerie (circa 200 MB): possono volerci alcuni minuti, l
 & $python -m pip install --disable-pip-version-check -r requirements.txt
 if ($LASTEXITCODE -ne 0) { Write-Host "Installazione delle librerie non riuscita." -ForegroundColor Red; exit 1 }
 Write-Host "Librerie installate."
-& $python -m pip install --disable-pip-version-check -q pillow-heif
+& $python -m pip install --disable-pip-version-check -q --prefer-binary pillow-heif
 if ($LASTEXITCODE -eq 0) { Write-Host "Supporto per le foto HEIC (iPhone) installato." }
 else { Write-Host "ATTENZIONE: il supporto per le foto HEIC non si è installato; le JPG funzionano lo stesso." -ForegroundColor Yellow }
 

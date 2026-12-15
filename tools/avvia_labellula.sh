@@ -31,7 +31,7 @@ PY=.venv/bin/python
 if [ ! -f .venv/.requisiti-installati ] || [ requirements.txt -nt .venv/.requisiti-installati ]; then
   echo "Installo o aggiorno le librerie di Labellula…"
   "$PY" -m pip install --disable-pip-version-check -q -r requirements.txt || { echo "Installazione delle librerie non riuscita."; exit 1; }
-  "$PY" -m pip install --disable-pip-version-check -q pillow-heif 2>/dev/null || true   # foto HEIC, facoltativo
+  "$PY" -m pip install --disable-pip-version-check -q --prefer-binary pillow-heif 2>/dev/null || true   # foto HEIC, facoltativo
   touch .venv/.requisiti-installati
 fi
 

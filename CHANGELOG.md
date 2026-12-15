@@ -2,6 +2,10 @@
 
 Le modifiche che cambiano l'installazione o l'uso vanno annotate qui e nella [guida](docs/GUIDA.md).
 
+## 0.4.3 (15/12/2026)
+
+- **Mac con macOS 14 (Sonoma) o precedenti e processore Intel**: l'installazione restava ferma su «Building wheel for opencv-python-headless», perché l'ultima OpenCV è pronta solo per i sistemi più nuovi e pip provava a compilarla. Ora si scelgono sempre le librerie già pronte.
+
 ## 0.4.2 (15/12/2026)
 
 - **Interrompi subito**: «Ferma» apre una finestra con due scelte: finire la foto in corso, oppure interrompere subito perdendo solo quella foto. Prima, se il servizio remoto non rispondeva, bisognava aspettare fino a 15 minuti.

@@ -71,7 +71,7 @@ echo "Scarico le librerie (circa 200 MB): possono volerci alcuni minuti, l'avanz
 "$VPY" -m pip install --disable-pip-version-check -r requirements.txt
 touch .venv/.requisiti-installati 2>/dev/null || true
 echo "Librerie installate in .venv"
-if "$VPY" -m pip install --disable-pip-version-check -q pillow-heif; then
+if "$VPY" -m pip install --disable-pip-version-check -q --prefer-binary pillow-heif; then
   echo "Supporto per le foto HEIC (iPhone) installato."
 else
   echo "ATTENZIONE: il supporto per le foto HEIC non si è installato; le JPG funzionano lo stesso."

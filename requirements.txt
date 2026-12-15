@@ -1,5 +1,8 @@
 # Labellula: dipendenze Python (Python 3.10 o più recente)
 # Installa con:  python -m pip install -r requirements.txt
+# Sempre librerie già pronte, anche se un po' meno recenti: senza, su un sistema non nuovissimo pip prende l'ultima
+# versione in sorgente e la compila per ore (OpenCV 5.1 su macOS 14)
+--prefer-binary
 pyyaml>=6.0
 pillow>=10.0
 numpy>=1.24
