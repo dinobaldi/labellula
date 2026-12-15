@@ -404,7 +404,10 @@ cd labellula
 git pull
 .venv\Scripts\python -m pip install -r requirements.txt    # senza .venv (installazioni fino alla 0.3): python -m pip …
 ```
-Oppure scarica di nuovo lo ZIP e rilancia l'installatore: `config.yaml`, schede e indice restano.
+Oppure scarica di nuovo lo ZIP e rilancia l'installatore: dalla 0.4.4 cerca la cartella della versione precedente e propone di recuperare
+albero di famiglia, volti, indice e `config.yaml` (la cartella vecchia viene solo letta). Se non la trova:
+`.venv/bin/python -m labellula.recupero --da CARTELLA-VECCHIA` (Windows: `.venv\Scripts\python`). Non cancellare la cartella vecchia prima di
+aver ritrovato tutto.
 Su Linux e macOS `sh avvia-labellula.sh` aggiorna da solo le librerie quando servono. L'indice di ricerca, se la versione nuova lo richiede, si ricostruisce da solo al primo avvio.
 
 Le schede già scritte restano valide. Per applicare il prompt nuovo: **＋ Descrivi foto** › spunta **Aggiorna le schede fatte con un prompt più vecchio**, oppure `python -m labellula descrivi --aggiorna` (le schede corrette a mano non vengono mai riscritte).

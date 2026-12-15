@@ -74,6 +74,9 @@ Write-Host "Librerie installate."
 if ($LASTEXITCODE -eq 0) { Write-Host "Supporto per le foto HEIC (iPhone) installato." }
 else { Write-Host "ATTENZIONE: il supporto per le foto HEIC non si è installato; le JPG funzionano lo stesso." -ForegroundColor Yellow }
 
+# Aggiornamento con lo ZIP: albero di famiglia, volti e impostazioni stanno nella cartella della versione precedente
+& $python -m labellula.recupero
+
 # ------------------------------------------------------------------ 2. Hardware
 Scrivi-Titolo "Diagnosi"
 & $python -m labellula diagnosi

@@ -436,7 +436,10 @@ cd labellula
 git pull
 .venv\Scripts\python -m pip install -r requirements.txt    # without .venv (installs up to 0.3): python -m pip …
 ```
-Or download the ZIP again and rerun the installer: `config.yaml`, records and index are kept.
+Or download the ZIP again and rerun the installer: from 0.4.4 it looks for the folder of the previous version and offers to recover the
+family tree, faces, index and `config.yaml` (the old folder is only read). If it does not find it:
+`.venv/bin/python -m labellula.recupero --da OLD-FOLDER` (Windows: `.venv\Scripts\python`). Do not delete the old folder until you have
+found everything again.
 On Linux and macOS `sh avvia-labellula.sh` updates the libraries by itself when needed. If the new version requires it, the search index rebuilds itself at the first start.
 
 Existing records stay valid. To apply the new prompt: **＋ Describe photos** › tick **Update records made with an older prompt**, or `python -m labellula descrivi --aggiorna` (records corrected by hand are never rewritten).

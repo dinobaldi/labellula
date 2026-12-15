@@ -2,6 +2,10 @@
 
 Le modifiche che cambiano l'installazione o l'uso vanno annotate qui e nella [guida](docs/GUIDA.md).
 
+## 0.4.4 (15/12/2026)
+
+- **Aggiornare senza perdere niente**: chi scarica lo ZIP si ritrovava una cartella nuova senza albero di famiglia, volti e impostazioni. Ora l'installatore cerca la versione precedente e propone di recuperarli (la cartella vecchia viene solo letta). A mano: `python -m labellula.recupero --da CARTELLA`.
+
 ## 0.4.3 (15/12/2026)
 
 - **Mac con macOS 14 (Sonoma) o precedenti e processore Intel**: l'installazione restava ferma su «Building wheel for opencv-python-headless», perché l'ultima OpenCV è pronta solo per i sistemi più nuovi e pip provava a compilarla. Ora si scelgono sempre le librerie già pronte.

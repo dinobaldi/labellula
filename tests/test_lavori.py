@@ -20,7 +20,7 @@ def foto(p: Path):
     Image.new("RGB", (64, 48), (10, 120, 200)).save(p, "JPEG")
 
 
-def aspetta(g: GestoreLavori, secondi=20):
+def aspetta(g: GestoreLavori, secondi=180):      # la prima volta scarica i modelli dei volti (40 MB)
     fine = time.time() + secondi
     while g.stato().get("attivo") and time.time() < fine:
         time.sleep(0.05)

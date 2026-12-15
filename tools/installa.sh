@@ -77,6 +77,9 @@ else
   echo "ATTENZIONE: il supporto per le foto HEIC non si è installato; le JPG funzionano lo stesso."
 fi
 
+# Aggiornamento con lo ZIP: albero di famiglia, volti e impostazioni stanno nella cartella della versione precedente
+"$VPY" -m labellula.recupero || true
+
 # ------------------------------------------------------------------ 2. Hardware
 titolo "Diagnosi"
 "$VPY" -m labellula diagnosi || true
