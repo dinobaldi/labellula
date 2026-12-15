@@ -66,7 +66,8 @@ if (Test-Path $venvPython) {
     Write-Host "Ambiente separato: $python"
     & $python -m pip install --disable-pip-version-check -q --upgrade pip
 }
-& $python -m pip install --disable-pip-version-check -q -r requirements.txt
+Write-Host "Scarico le librerie (circa 200 MB): possono volerci alcuni minuti, l'avanzamento si vede qui sotto."
+& $python -m pip install --disable-pip-version-check -r requirements.txt
 if ($LASTEXITCODE -ne 0) { Write-Host "Installazione delle librerie non riuscita." -ForegroundColor Red; exit 1 }
 Write-Host "Librerie installate."
 & $python -m pip install --disable-pip-version-check -q pillow-heif
@@ -118,7 +119,8 @@ if ($adatto) {
     }
 } else {
     Write-Host "Questo PC non è adatto a descrivere le foto in locale: non scarico i modelli (risparmi circa 8 GB)."
-    Write-Host "Labellula è impostato per l'elaborazione remota a crediti (sperimentale): il codice è un omaggio per chi dona a ctrlalt.museum, vedi docs/GUIDA.md §14.1."
+    Write-Host "Labellula usa il processore: con «+ Descrivi foto» scrive date, luoghi, occasioni, soggetti e numero di persone. Non serve nessun codice."
+    Write-Host "Facoltativo: per avere anche titoli e descrizioni scritte c'è l'elaborazione remota a crediti (sperimentale), vedi docs/GUIDA.md §14."
     if (Chiedi-Si "Vuoi comunque la ricerca per significato? Serve Ollama (2 GB) e un modello da 1,2 GB, va bene anche senza GPU." $false) {
         if (-not $ollamaPronto -and (Get-Command winget -ErrorAction SilentlyContinue)) { winget install --id Ollama.Ollama -e --accept-source-agreements --accept-package-agreements }
         $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")

@@ -75,7 +75,16 @@ class GestoreLavori:
         with self._lock:
             self._stato.update(kv)
 
-    def conta(self, cartella: Path, rifai: bool = False, aggiorna: bool = False) -> dict:
+    def conta(self, cartella: Path, rifai: bool = False, aggiorna: bool = False, processore: bool = False) -> dict:
+        from .motori import motore_in_uso
+        if processore or motore_in_uso(self.cfg) == "processore":
+            from .processore import da_analizzare
+            a = self.cfg["archivio"]
+            totale, lista, doppi = da_analizzare(cartella, a["estensioni"], a["salta_cartelle"],
+                                                 self.cfg["schede"]["cartella_txt"], rifai)
+            al_secondo = 0.25 * max(1, (os.cpu_count() or 2) // 2)       # stima: circa 4 s a foto per processo
+            return {"totale": totale, "da_fare": len(lista), "doppi": len(doppi), "processore": True,
+                    "minuti_stimati": max(1, round(len(lista) / al_secondo / 60))}
         from .descrizione import Opzioni, da_fare, etichetta
         a = self.cfg["archivio"]
         versione = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua, Opzioni.da_config(self.cfg).profilo)
@@ -86,12 +95,14 @@ class GestoreLavori:
                 "minuti_stimati": round(len(lista) * 6 / 60)}
 
     def avvia(self, cartella: str, rifai: bool = False, limite: int = 0, aggiorna: bool = False,
-              modello: str = "", a_lotti: bool = False) -> dict:
+              modello: str = "", a_lotti: bool = False, processore: bool = False) -> dict:
         """`a_lotti`: descrive una sottocartella alla volta e aggiorna la ricerca dopo ognuna
-        (per i lavori lunghi: se si ferma, quello che è fatto è già cercabile)."""
+        (per i lavori lunghi: se si ferma, quello che è fatto è già cercabile).
+        `processore`: solo la parte che non richiede scheda video (anche con un altro motore configurato)."""
         from .descrizione import Opzioni, esegui
         from .indice import trova_foto
-        from .motori import MotoreOllama, crea_motore
+        from .motori import MotoreOllama, crea_motore, motore_in_uso
+        processore = processore or motore_in_uso(self.cfg) == "processore"
         c = Path(cartella)
         if not c.is_dir():
             raise FileNotFoundError(f"Cartella non trovata: {cartella}")
@@ -109,7 +120,8 @@ class GestoreLavori:
         # (es. motore "remoto" non ancora disponibile) non resta un lavoro "in corso" fantasma.
         # il modello scelto nella pagina vale solo per Ollama (con "openai" e "remoto" decide config.yaml)
         usa_ollama = modello and self.cfg["modello"].get("motore", "ollama") == "ollama"
-        motore = MotoreOllama(self.cfg["modello"]["ollama_url"], modello) if usa_ollama else crea_motore(self.cfg)
+        motore = (None if processore else MotoreOllama(self.cfg["modello"]["ollama_url"], modello) if usa_ollama
+                  else crea_motore(self.cfg))
         opzioni = Opzioni.da_config(self.cfg)
         try:
             c.resolve().relative_to(self.cfg.radice_archivio.resolve())
@@ -123,7 +135,7 @@ class GestoreLavori:
             self._stato = {"attivo": True, "fase": "preparazione", "cartella": str(c), "fatte": 0,
                            "totale": None, "foto": "", "esito": "", "secondi_mancanti": None,
                            "iniziato": time.strftime("%H:%M:%S"), "messaggi": [],
-                           "lotti": len(lotti), "lotto": 0, "fatte_totali": 0}
+                           "processore": processore, "lotti": len(lotti), "lotto": 0, "fatte_totali": 0}
 
         def messaggio(s: str):
             with self._lock:
@@ -141,10 +153,16 @@ class GestoreLavori:
                     if limite and resto <= 0:          # il limite vale per tutto il lavoro, non per ogni lotto
                         break
                     self._aggiorna(fase="descrizione", lotto=k, nome_lotto=lotto.name)
-                    r = esegui(lotto, motore, opzioni, a["estensioni"], a["salta_cartelle"], self.cfg.cartella_dati,
-                               limite=resto, rifai=rifai, aggiorna=aggiorna, stampa=messaggio,
-                               avanzamento=lambda d: self._aggiorna(**d), fermati=self._stop.is_set,
-                               ricorsiva=ricorsiva)
+                    if processore:
+                        from .processore import analizza_cartella
+                        r = analizza_cartella(self.cfg, lotto, limite=resto, rifai=rifai, stampa=messaggio,
+                                              avanzamento=lambda d: self._aggiorna(**d), fermati=self._stop.is_set,
+                                              ricorsiva=ricorsiva, radice=opzioni.radice)
+                    else:
+                        r = esegui(lotto, motore, opzioni, a["estensioni"], a["salta_cartelle"],
+                                   self.cfg.cartella_dati, limite=resto, rifai=rifai, aggiorna=aggiorna, stampa=messaggio,
+                                   avanzamento=lambda d: self._aggiorna(**d), fermati=self._stop.is_set,
+                                   ricorsiva=ricorsiva)
                     for x in somma:
                         somma[x] += r.get(x, 0)
                     self._aggiorna(risultato=dict(somma), fatte_totali=somma["fatte"])

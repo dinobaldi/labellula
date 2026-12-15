@@ -29,7 +29,10 @@ echo "Cartella: $RADICE"
 # ------------------------------------------------------------------ 1. Python
 titolo "1. Python"
 PY=""
-for c in python3 python; do
+CANDIDATI="python3 python"
+# Mac Intel: per Python 3.14 manca onnxruntime (soggetti riconosciuti dal processore); se c'è una versione adatta si usa quella
+[ "$SISTEMA" = "Darwin" ] && [ "$(uname -m)" = "x86_64" ] && CANDIDATI="python3.13 python3.12 python3.11 $CANDIDATI"
+for c in $CANDIDATI; do
   if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
     PY=$(command -v "$c"); break
   fi
@@ -64,7 +67,8 @@ if [ ! -x .venv/bin/python ]; then                           # ambiente separato
   fi
 fi
 VPY="$RADICE/.venv/bin/python"
-"$VPY" -m pip install --disable-pip-version-check -q -r requirements.txt
+echo "Scarico le librerie (circa 200 MB): possono volerci alcuni minuti, l'avanzamento si vede qui sotto."
+"$VPY" -m pip install --disable-pip-version-check -r requirements.txt
 touch .venv/.requisiti-installati 2>/dev/null || true
 echo "Librerie installate in .venv"
 if "$VPY" -m pip install --disable-pip-version-check -q pillow-heif; then
@@ -130,7 +134,8 @@ case "$VERDETTO" in
     ;;
   *)
     echo "Questo computer non è adatto a descrivere le foto in locale: non scarico i modelli (risparmi circa 8 GB)."
-    echo "Labellula è impostato per l'elaborazione remota a crediti (sperimentale): il codice è un omaggio per chi dona a ctrlalt.museum, vedi docs/GUIDA.md §14.1."
+    echo "Labellula usa il processore: con «+ Descrivi foto» scrive date, luoghi, occasioni, soggetti e numero di persone. Non serve nessun codice."
+    echo "Facoltativo: per avere anche titoli e descrizioni scritte c'è l'elaborazione remota a crediti (sperimentale), vedi docs/GUIDA.md §14."
     if chiedi "Vuoi comunque la ricerca per significato? Serve Ollama (2 GB) e un modello da 1,2 GB, va bene anche senza GPU." n; then
       { [ "$OLLAMA" = "True" ] || installa_ollama; } && "$VPY" -m labellula modelli --solo-ricerca || true
     fi

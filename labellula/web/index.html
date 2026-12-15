@@ -114,6 +114,8 @@
   <p id="c-hardware" class="avviso" hidden></p>
   <fieldset class="motore">
     <legend>Chi descrive le foto</legend>
+    <label><input type="radio" name="motore" value="processore"> Solo il processore: gratis, senza scheda video e senza codice. Scrive data, luogo, occasione, soggetti e numero di persone, non la descrizione</label>
+    <label id="c-riga-remoto" hidden><input type="radio" name="motore" value="remoto"> Elaborazione remota, con il tuo codice a crediti</label>
     <label><input type="radio" name="motore" value="locale" checked> Questo PC, con Ollama: gratis, serve una GPU (~4–7 s a foto)</label>
     <div class="rientro ollama-riga solo-locale">
       <label for="c-ollama">Ollama su:</label>
@@ -124,7 +126,7 @@
     <p id="c-ollama-esito" class="rientro piccolo" hidden></p>
     <label class="rientro">Modello: <select id="c-modello" aria-label="Modello che descrive le foto"></select>
       <span class="tenue piccolo" id="c-modello-nota"></span></label>
-    <p class="rientro piccolo">Senza GPU? <button type="button" class="link" id="c-apri-crediti">Elaborazione remota a crediti</button> (sperimentale, sostiene il museo)</p>
+    <p class="rientro piccolo">Anche titoli e descrizioni, senza GPU? <button type="button" class="link" id="c-apri-crediti">Elaborazione remota a crediti</button> (facoltativa, sperimentale, sostiene il museo)</p>
   </fieldset>
   <label><input id="c-aggiorna" type="checkbox"> Aggiorna le schede fatte con un prompt più vecchio (<span id="c-versione">ultimo</span>); si riprende da dove ci si era fermati</label>
   <label><input id="c-rifai" type="checkbox"> Riscrivi tutte le schede, anche quelle già aggiornate</label>
@@ -155,7 +157,7 @@
   <div class="dialogo-piede solo-locale">
     <label class="codice">Codice <input id="cr-codice" type="text" spellcheck="false" autocomplete="off" placeholder="LBL-XXXX-XXXX-XXXX"></label>
     <button id="cr-usa" type="button" title="Controlla il codice e usa l'elaborazione remota per descrivere le foto">Usa</button>
-    <button id="cr-locale" type="button" title="Torna a descrivere con Ollama (il codice resta salvato)" hidden>Torna a Ollama</button>
+    <button id="cr-locale" type="button" title="Smetti di usare l'elaborazione remota (il codice resta salvato)" hidden>Disattiva</button>
   </div>
   <p id="cr-stato" class="piccolo" hidden></p>
   <div id="cr-servizio" class="piccolo" hidden></div>
@@ -170,7 +172,7 @@
 <dialog id="d-aiuto" class="dialogo largo" aria-labelledby="d-aiuto-t">
   <form method="dialog" class="dialogo-testa"><h2 id="d-aiuto-t">Come funziona Labellula</h2><button aria-label="Chiudi">✕</button></form>
   <p data-t="aiuto-intro">Labellula guarda ogni foto con un modello di intelligenza artificiale e scrive una <b>scheda</b> in italiano: titolo, descrizione, scritte leggibili, luogo e data (con la fonte), occasione, persone, parole chiave. Le schede sono file di testo in una cartella <code>_txt</code> accanto alle foto: restano tue e si leggono con qualsiasi programma. Poi puoi cercare in tutto l'archivio per parole o per significato.</p>
-  <p class="avviso" data-t="aiuto-gpu">Per descrivere le foto su questo PC serve una <b>scheda video con circa 12 GB</b> di memoria. Senza, la ricerca funziona lo stesso, ma la descrizione è troppo lenta: usa l'<b>elaborazione remota</b>, che sostiene ctrlalt.museum.</p>
+  <p class="avviso" data-t="aiuto-gpu">Per descrivere le foto su questo PC serve una <b>scheda video con circa 12 GB</b> di memoria. Senza, Labellula usa il <b>processore</b>: date, luoghi, occasioni, soggetti e volti, gratis e senza codici. Se vuoi anche titoli e descrizioni scritte c'è l'<b>elaborazione remota</b>, facoltativa, che sostiene ctrlalt.museum.</p>
   <h3>Tre modi di usare Labellula</h3>
   <ol class="modi">
     <li data-t="aiuto-modo1"><b>Tutto sul tuo PC, gratis.</b> Scarichi Labellula da GitHub e lo installi: serve una scheda video con circa 12 GB di memoria e il programma gratuito Ollama. Le foto non escono mai dal PC. <a id="a-guida" target="_blank" rel="noopener">Guida all'installazione</a>. Una donazione al museo è benvenuta.</li>

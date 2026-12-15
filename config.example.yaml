@@ -22,6 +22,7 @@ modello:
   #   "ollama"  Ollama su questo PC o su un altro della rete (ollama_url)
   #   "openai"  qualsiasi servizio compatibile con l'API OpenAI (openai_url): vLLM, LM Studio, oai-gateway...
   #   "remoto"  elaborazione remota a crediti di Labellula (sezione remoto, sotto)
+  #   "processore"  senza scheda video e senza codice: date, luoghi, soggetti, volti (niente descrizione scritta)
   motore: "ollama"
   ollama_url: "http://localhost:11434"
   nome: "qwen3-vl:8b-instruct"

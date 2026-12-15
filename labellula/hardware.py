@@ -303,7 +303,8 @@ def valuta(r: Rapporto) -> Rapporto:
         r.verdetto, r.modello_consigliato = "insufficiente", ""
         r.da_scaricare_gb = 0.0
         r.consiglio = ("Su questo computer la descrizione delle foto sarebbe troppo lenta: non scarichiamo i modelli. "
-                       "Usa l'elaborazione remota a crediti (sostiene ctrlalt.museum). La ricerca funziona comunque in locale.")
+                       "Labellula usa il processore: date, luoghi, soggetti e volti, senza codici. "
+                       "Per avere anche titoli e descrizioni scritte c'è l'elaborazione remota, facoltativa.")
         return r
     r.modello_consigliato = scelto["nome"]
     if migliore.usabile_da_ollama is None:

@@ -11,7 +11,8 @@ scipy>=1.10
 # volti e albero di famiglia (sezione «Famiglia»): riconoscimento dei volti in locale, solo CPU
 opencv-python-headless>=4.8
 # soggetti riconosciuti dal processore (cani, fiori, auto, computer storici…): SigLIP in ONNX, solo CPU
-onnxruntime>=1.17
+# (per i Mac Intel onnxruntime non esiste da Python 3.14 in poi: lì si salta e Labellula funziona senza i soggetti)
+onnxruntime>=1.17; sys_platform != "darwin" or platform_machine != "x86_64" or python_version < "3.14"
 tokenizers>=0.15
 # Foto HEIC/HEIF (iPhone, molti Android): gli installatori aggiungono a parte  pillow-heif
 # (a mano:  python -m pip install pillow-heif). È separato perché su alcuni sistemi non si installa

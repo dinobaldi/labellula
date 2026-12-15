@@ -29,7 +29,7 @@ def _percorsi(cfg):
 
 def cmd_descrivi(cfg, args) -> int:
     from .descrizione import Opzioni, esegui
-    from .motori import ErroreMotore, crea_motore
+    from .motori import ErroreMotore, crea_motore, motore_in_uso
     radice = Path(args.cartella) if args.cartella else cfg.radice_archivio
     if not radice.is_dir():
         print(f"Cartella non trovata: {radice}")
@@ -37,6 +37,10 @@ def cmd_descrivi(cfg, args) -> int:
     try:
         if args.modello:
             cfg["modello"]["nome"] = args.modello
+        if motore_in_uso(cfg) == "processore" and not args.modello:
+            from .processore import analizza_cartella
+            print("Motore «processore»: scrivo i dati che si ricavano senza scheda video (niente titolo e descrizione).")
+            return 1 if analizza_cartella(cfg, radice, limite=args.limite, rifai=args.rifai)["errori"] else 0
         motore = crea_motore(cfg)
         opzioni = Opzioni.da_config(cfg)
         opzioni.radice = cfg.radice_archivio            # le cartelle sotto la radice sono indizi
@@ -98,7 +102,8 @@ def cmd_verifica(cfg, args) -> int:
     cfg.cartella_dati.mkdir(parents=True, exist_ok=True)
     (cfg.cartella_dati / "hardware.json").write_text(r.json(), encoding="utf-8")
     if args.configura and cfg.file:
-        motore = "remoto" if r.verdetto == "insufficiente" else "ollama"
+        from .motori import motore_predefinito
+        motore = motore_predefinito(cfg, r.verdetto != "insufficiente")
         cambiato = imposta_valore(cfg.file, "modello", "motore", motore)
         if r.modello_consigliato:
             cambiato |= imposta_valore(cfg.file, "modello", "nome", r.modello_consigliato)

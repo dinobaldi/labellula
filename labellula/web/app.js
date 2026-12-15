@@ -385,12 +385,13 @@ async function contaFoto() {
   $("c-info").textContent = T("Conto le foto, anche nelle sottocartelle…");
   try {
     const r = await api("/api/conta", { percorso: sfoglia.percorso, rifai: $("c-rifai").checked ? "1" : "",
-      aggiorna: $("c-aggiorna").checked ? "1" : "" });
+      aggiorna: $("c-aggiorna").checked ? "1" : "", processore: soloProcessore() ? "1" : "" });
     sfoglia.inArchivio = r.in_archivio !== false; sfoglia.inDemo = !!r.in_demo;
-    $("c-info").textContent = T("{n} foto in tutto, da descrivere: {d}", { n: r.totale.toLocaleString(LOCALE), d: r.da_fare.toLocaleString(LOCALE) }) +
-      (r.da_fare ? " " + T("(circa {t} su questa GPU)", { t: r.minuti_stimati < 60 ? T("{m} minuti", { m: r.minuti_stimati }) : T("{o} ore", { o: (r.minuti_stimati / 60).toFixed(1) }) }) : "") + ".";
+    $("c-info").textContent = T(r.processore ? "{n} foto in tutto, da analizzare: {d}" : "{n} foto in tutto, da descrivere: {d}", { n: r.totale.toLocaleString(LOCALE), d: r.da_fare.toLocaleString(LOCALE) }) +
+      (r.da_fare ? " " + T(r.processore ? "(circa {t} con il processore)" : "(circa {t} su questa GPU)", { t: r.minuti_stimati < 60 ? T("{m} minuti", { m: r.minuti_stimati }) : T("{o} ore", { o: (r.minuti_stimati / 60).toFixed(1) }) }) : "") + ".";
   } catch (e) { $("c-info").textContent = T("Errore:") + " " + e.message; }
 }
+function soloProcessore() { const m = document.querySelector('input[name="motore"]:checked'); return !!m && m.value === "processore"; }
 async function avviaLavoro() {
   if (!sfoglia.percorso) return;
   // Le schede di una cartella fuori dall'archivio non entrano nella ricerca: meglio dirlo prima, non dopo.
@@ -413,7 +414,7 @@ async function avviaLavoro() {
   }
   try {
     await invia("/api/lavoro", { cartella: sfoglia.percorso, rifai: $("c-rifai").checked, limite: $("c-prova").checked ? 20 : 0,
-      aggiorna: $("c-aggiorna").checked, a_lotti: $("c-lotti").checked, modello: $("c-modello").value });
+      aggiorna: $("c-aggiorna").checked, a_lotti: $("c-lotti").checked, modello: $("c-modello").value, processore: soloProcessore() });
     $("d-descrivi").close();
     seguiLavoro();
   } catch (e) { $("c-info").textContent = T("Errore:") + " " + e.message; }
@@ -448,12 +449,13 @@ async function seguiLavoro() {
   $("fascia-testo").hidden = true;
   const nome = (s.cartella || "").split(/[\\/]/).pop();
   const lotto = s.lotti > 1 ? " · " + T("lotto {k}/{n} «{l}»", { k: s.lotto, n: s.lotti, l: s.nome_lotto || "" }) : "";
-  $("l-fase").textContent = s.attivo ? T("Descrivo «{nome}»", { nome }) + lotto : s.fase === "errore" ? T("Errore") : `«${nome}»: ${T(s.fase)}`;
+  $("l-fase").textContent = s.attivo ? T(s.processore ? "Analizzo «{nome}» con il processore" : "Descrivo «{nome}»", { nome }) + lotto : s.fase === "errore" ? T("Errore") : `«${nome}»: ${T(s.fase)}`;
   const ultimo = (s.messaggi || []).slice(-1)[0] || "";
   const motore = s.modello ? " " + T("con {m}, prompt {p}", { m: s.modello, p: s.prompt }) : "";
   $("l-dettaglio").textContent = s.fase === "errore" ? s.errore
     : s.attivo && s.fase === "descrizione" && s.totale != null
       ? T("{f}/{t} foto", { f: s.fatte, t: s.totale }) + (s.secondi_mancanti ? T(", mancano circa {d}", { d: durata(s.secondi_mancanti) }) : "") +
+        (s.processore && s.prepara && s.totale ? " · " + T("preparo l'analisi: la prima volta scarica circa 210 MB") : "") +
         (s.in_corso ? " · " + T("ora:") + ` ${s.in_corso}${motore}` : "") +
         (s.titolo ? " · " + T("ultima:") + ` «${s.titolo}»${s.secondi_foto ? " " + T("in {s} s", { s: s.secondi_foto }) : ""}` : "")
       : s.attivo ? T(s.fase) + "… " + ultimo
@@ -694,6 +696,15 @@ async function provaOllama(usa) {
 $("c-ollama-prova").addEventListener("click", () => provaOllama(false));
 $("c-ollama-usa").addEventListener("click", () => provaOllama(true));
 $("c-ollama").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); provaOllama(false); } });
+// Il motore in uso è già scelto; senza scheda video adatta è il processore, che non chiede nessun codice.
+function scegliMotore() {
+  const voce = (v) => document.querySelector(`input[name="motore"][value="${v}"]`);
+  const m = stato.info.motore, hw = stato.info.hardware || {};
+  $("c-riga-remoto").hidden = m !== "remoto";
+  voce("locale").disabled = m === "remoto" || (m !== "openai" && hw.verdetto === "insufficiente" && !stato.info.ollama_remoto);
+  const scelto = m === "remoto" ? "remoto" : m === "processore" || voce("locale").disabled ? "processore" : "locale";
+  voce(scelto).checked = true;
+}
 $("b-descrivi").addEventListener("click", () => {
   const u = stato.info.ollama_url || "";
   $("c-ollama").value = /localhost|127\.0\.0\.1/.test(u) ? "" : u.replace(/^http:\/\//, "").replace(/:11434$/, "");
@@ -705,10 +716,9 @@ $("b-descrivi").addEventListener("click", () => {
   if (hw.verdetto) {
     $("c-hardware").textContent = T("Questo computer{s}: {v} per descrivere in locale.", { s: hw.schede ? " (" + hw.schede + ")" : "", v: T(nomi[hw.verdetto] || hw.verdetto) }) + " " +
       (hw.prova && hw.prova.secondi_a_foto ? T("Prova: {s} s a foto con {m}.", { s: hw.prova.secondi_a_foto, m: hw.prova.modello }) + " " : "") + (LINGUA === "it" ? (hw.consiglio || "") : "");
-    const locale = document.querySelector('input[name="motore"][value="locale"]');
-    if (locale) locale.disabled = hw.verdetto === "insufficiente" && !stato.info.ollama_remoto;
     if (stato.info.ollama_remoto) $("c-hardware").textContent += " " + T("Le foto vengono descritte dall'Ollama di un altro computer della rete ({u}).", { u: stato.info.ollama_url });
   }
+  scegliMotore();
   caricaModelli();
   $("d-descrivi").showModal();
   apriCartella(memoria.leggi("cartella", "") || stato.info.archivio || "");
@@ -807,7 +817,7 @@ function mostraRemoto(r) {
   el.textContent = r.attivo
     ? "✓ " + T("Elaborazione remota attiva (codice {c}).", { c: r.codice }) + (r.crediti != null ? " " + T("Crediti rimasti: {n}.", { n: r.crediti }) : "") +
       (r.scade ? " " + T("Valido fino al {d}.", { d: new Date(r.scade + "T12:00").toLocaleDateString(LOCALE) }) : "")
-    : (r.codice ? T("Codice salvato ({c}): ora le foto le descrive Ollama.", { c: r.codice }) : "");
+    : (r.codice ? T("Codice salvato ({c}), elaborazione remota non attiva.", { c: r.codice }) : "");
   if (!el.textContent) el.hidden = true;
 }
 async function usaRemoto(attiva) {
@@ -815,7 +825,7 @@ async function usaRemoto(attiva) {
   try {
     const r = await invia("/api/remoto", { codice: $("cr-codice").value.trim(), attiva });
     mostraRemoto(r);
-    if (r.ok) { $("cr-codice").value = ""; stato.info.motore = r.attivo ? "remoto" : "ollama"; aggiornaPiede(stato.info); }
+    if (r.ok) { $("cr-codice").value = ""; stato.info.motore = r.motore || (r.attivo ? "remoto" : "ollama"); scegliMotore(); aggiornaPiede(stato.info); }
   } catch (e) { mostraRemoto({ errore: e.message }); }
 }
 $("cr-usa").addEventListener("click", () => usaRemoto(true));

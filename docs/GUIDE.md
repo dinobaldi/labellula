@@ -153,11 +153,11 @@ The installer asks before everything it downloads or installs:
    1. **Python**: offers it if missing (Windows: winget; macOS: Homebrew) or explains where to download it. On macOS
       and Linux the libraries go into a separate `.venv` environment, without touching the system Python.
    2. **Hardware check** (`python -m labellula verifica --configura`): graphics card and video memory, RAM, free
-      space in Ollama's model folder, Ollama already installed. It writes the engine (`ollama` or `remoto`) and the
+      space in Ollama's model folder, Ollama already installed. It writes the engine (`ollama` or `processore`) and the
       right model in `config.yaml`.
    3. **Only if the computer is suitable**: installs Ollama, downloads **only** the models needed
       (`python -m labellula modelli`) and runs a speed test on an example photo (`python -m labellula prova`).
-   4. **If the computer is not suitable**: no downloads, engine set to "remoto". If you want, you can install only
+   4. **If the computer is not suitable**: no models to download, engine set to "processore": "Describe photos" writes dates, places, occasions, subjects and number of people, with no code (§14). If you want, you can install only
       search by meaning (Ollama plus 1.2 GB, fine without a GPU).
    5. Creates the double-click launcher (Windows: desktop shortcut; macOS: `Labellula.command` on the desktop;
       Linux: an entry in the applications menu) and opens Labellula.
@@ -172,7 +172,7 @@ The installer asks before everything it downloads or installs:
 | Apple Silicon Mac (M1–M4) with 16 GB or more | suitable | `qwen3-vl:8b-instruct` |
 | Apple Silicon Mac with 8 GB | borderline | `qwen3-vl:4b-instruct` |
 | Recent AMD Radeon with 8 GB or more (Windows, or Linux with ROCm) | to be tested | depends on the test |
-| Intel Mac (even with Radeon), cards under 6 GB, no GPU | not suitable | no downloads: remote processing |
+| Intel Mac (even with Radeon), cards under 6 GB, no GPU | not suitable | no models: the processor does the work; remote processing optional |
 
 At least 8 GB of RAM and room for the models plus 2 GB are also needed. The thresholds are cautious: the **speed
 test** (`python -m labellula prova`) decides, by really describing three different photos and telling how many hours
@@ -635,8 +635,10 @@ The official documents (data structure, compilation rules, vocabularies) are aut
 
 ## 14. Remote processing and other engines
 
+- `motore: "processore"` (from 0.4.1, default without a suitable graphics card): free, no code, no Ollama. It writes the
+  processor sections of the record, not title and description; the subject models (210 MB) are downloaded the first time.
 - `motore: "remoto"`: **credit-based processing**, for those without a suitable graphics card (even a 16 GB laptop).
-  From the page, **Remote processing** › type the code › **Use**: the remaining credits and the code's expiry date appear; **Back to Ollama** to go
+  From the page, **Remote processing** › type the code › **Use**: the remaining credits and the code's expiry date appear; **Turn off** to go
   back. **Service status** shows which graphics cards are on (available, working, paused, off), how many photos are queued and the estimated wait. The code is a gift for a donation to ctrlalt.museum: see §14.1 below. The
   service receives only the reduced copy without metadata, with a prompt without folders, file names and GPS (unless
   `descrizione.percorso_al_remoto: true`); the photo is not stored and the record is written on your PC. One photo

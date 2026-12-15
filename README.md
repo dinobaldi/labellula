@@ -32,7 +32,7 @@ Labellula guarda ogni foto con un modello di intelligenza artificiale e scrive u
 
 > **Cosa serve, prima di tutto.**
 > - **Gratis sul tuo PC**, se hai una **scheda video con circa 12 GB di memoria**: NVIDIA RTX 3060 12 GB o superiore (provato su RTX 3080 Ti e 4070 Ti), anche **da 8 GB** se il PC ha almeno 16 GB di RAM (provato su Quadro RTX 4000: ~27 s a foto), oppure un Mac Apple Silicon con almeno 16 GB (provato su M2 Pro: ~43 s a foto). Prove di Luca Salviati nella [guida](docs/GUIDA.md#prove-su-altri-computer). Le foto non escono mai dal computer. Senza una scheda video adatta Labellula si installa lo stesso, ma descrivere le foto diventa troppo lento: va bene solo per provarne poche.
-> - **Senza scheda video adatta: elaborazione remota a crediti** *(sperimentale)*. Le foto vengono descritte dalla GPU di Labellula: al server arriva solo una copia ridotta senza metadati, che non viene salvata, e la scheda torna subito sul tuo PC. La ricerca resta gratuita e sul tuo computer. **I crediti sostengono [ctrlalt.museum](https://ctrlalt.museum/).**
+> - **Senza scheda video adatta: lavora il processore, gratis e senza nessun codice.** Scrive in ogni scheda data, luogo, occasione, soggetti e numero di persone; ricerca, albero genealogico e volti funzionano. Se vuoi anche titoli e descrizioni scritte c'è l'**elaborazione remota a crediti** *(facoltativa, sperimentale)*: al server arriva solo una copia ridotta senza metadati, che non viene salvata, e la scheda torna subito sul tuo PC. **I crediti sostengono [ctrlalt.museum](https://ctrlalt.museum/).**
 
 Il nome viene da *label* (etichetta) e *libellula*. **Labellula è un progetto italiano**, ideato e sviluppato a Pavia da Dino Baldi per sostenere [ctrlalt.museum](https://ctrlalt.museum/), il museo dell'informatica dell'associazione culturale comPVter. Sito: **labellula.it** (in preparazione).
 
@@ -117,7 +117,7 @@ Dopo l'installazione si riapre con l'icona sul desktop, oppure su Linux e macOS 
 
 L'installatore **controlla prima l'hardware** (scheda video, memoria, spazio su disco) e chiede conferma prima di ogni download:
 - **computer adatto** → installa Ollama, scarica il modello giusto per la tua scheda video e misura la velocità su una foto di esempio;
-- **computer non adatto** (per esempio un Mac con processore Intel) → **non scarica niente di inutile** e imposta l'elaborazione remota; la ricerca funziona comunque.
+- **computer non adatto** (per esempio un Mac con processore Intel) → **non scarica niente di inutile** e fa lavorare il **processore**: date, luoghi, soggetti e volti, senza nessun codice; l'elaborazione remota è facoltativa.
 
 Non hai mai usato GitHub o il terminale? Nella guida c'è l'**[installazione passo passo per Windows, macOS e Linux](docs/GUIDA.md#2-installazione-passo-passo-anche-se-non-hai-mai-usato-github)**. Hai un altro computer con una buona scheda video nella stessa rete? Puoi usare la sua: [GPU di un altro computer](docs/GUIDA.md#3bis-usare-la-gpu-di-un-altro-computer-di-casa-o-dellufficio).
 

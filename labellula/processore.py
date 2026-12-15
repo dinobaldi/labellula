@@ -451,10 +451,12 @@ def _lavora(percorso: str) -> tuple[str, str]:
 def analizza(radici: list, estensioni, salta_cartelle, cartella_txt: str = "_txt", lingua: str = "it",
              cartella_modelli: Path | None = None, processi: int = 0, rifai: bool = False, radice: Path | None = None,
              avanzamento=print, fermati=None, converti: bool = False, copia: Path | None = None,
-             prova: bool = False, soggetti: bool = True, vettori: Path | None = None) -> dict:
+             prova: bool = False, soggetti: bool = True, vettori: Path | None = None,
+             elenco: list | None = None, passo=None) -> dict:
     """La parte del processore per tutte le foto delle `radici`. `radice`: la radice dell'archivio (per le
     cartelle relative e gli indizi; predefinita: ogni radice). `soggetti`: riconosce i soggetti (SigLIP);
-    `vettori`: database sqlite dove conservare il vettore di ogni foto. Restituisce i conteggi."""
+    `vettori`: database sqlite dove conservare il vettore di ogni foto. `elenco`: solo queste foto (con una sola
+    radice); `passo(i, percorso, esito)` viene chiamata dopo ogni foto. Restituisce i conteggi."""
     from multiprocessing import Pool
     from .indice import trova_foto
     processi = processi or max(1, (os.cpu_count() or 2) // 2)
@@ -471,12 +473,12 @@ def analizza(radici: list, estensioni, salta_cartelle, cartella_txt: str = "_txt
     db = _apri_vettori(vettori) if vettori and soggetti else None
     for r in radici:
         r = Path(r)
-        foto = [str(f) for f in trova_foto(r, estensioni, salta_cartelle)]
+        foto = [str(f) for f in (trova_foto(r, estensioni, salta_cartelle) if elenco is None else elenco)]
         avanzamento(f"{r}: {len(foto)} foto, {processi} processi")
         with Pool(processi, initializer=_inizializza,
                   initargs=(str(cartella_modelli) if cartella_modelli else None, str(radice or r), cartella_txt,
                             lingua, rifai, converti, str(copia) if copia else None, prova, soggetti)) as pool:
-            for i, (p, esito, vet) in enumerate(pool.imap_unordered(lavora_foto, foto, chunksize=8), 1):
+            for i, (p, esito, vet) in enumerate(pool.imap_unordered(lavora_foto, foto, chunksize=8 if passo is None else 1), 1):
                 if db is not None and vet:
                     db.execute("INSERT OR REPLACE INTO vettori VALUES (?, ?, ?, ?)", (p, "siglip-base", vet, time.time()))
                     if i % 200 == 0:
@@ -486,6 +488,8 @@ def analizza(radici: list, estensioni, salta_cartelle, cartella_txt: str = "_txt
                     avanzamento(f"  {p}: {esito}")
                 else:
                     conti[esito] += 1
+                if passo:
+                    passo(i, p, esito)
                 if i % 500 == 0 or i == len(foto):
                     v = i / max(1e-6, time.time() - t0)
                     avanzamento(f"  {i}/{len(foto)}  {v:.1f} foto/s  " + " · ".join(f"{k} {n}" for k, n in conti.items()))
@@ -496,6 +500,62 @@ def analizza(radici: list, estensioni, salta_cartelle, cartella_txt: str = "_txt
         db.commit()
         db.close()
     return conti
+
+
+def da_analizzare(radice: Path, estensioni, salta_cartelle, cartella_txt: str = "_txt", rifai: bool = False,
+                  ricorsiva: bool = True) -> tuple[int, list, list]:
+    """(totale foto, foto a cui manca la parte del processore, foto con lo stesso nome di un'altra)."""
+    from .descrizione import file_scheda
+    from .indice import trova_foto
+    from .modifica import corretta_a_mano
+    totale, visti, lista, doppi = 0, set(), [], []
+    for f in trova_foto(radice, estensioni, salta_cartelle, ricorsiva):
+        totale += 1
+        dest = file_scheda(f, cartella_txt)
+        if dest in visti:
+            doppi.append(f)
+            continue
+        visti.add(dest)
+        if not dest.exists() or (not corretta_a_mano(dest) and (rifai or not analizzata(dest, VERSIONE_ANALISI))):
+            lista.append(f)
+    return totale, lista, doppi
+
+
+def analizza_cartella(cfg, cartella: Path, limite: int = 0, rifai: bool = False, stampa=print, avanzamento=None,
+                      fermati=None, ricorsiva: bool = True, radice: Path | None = None) -> dict:
+    """La parte del processore per una cartella, con gli stessi risultati di `descrizione.esegui`: è il modo in
+    cui «Descrivi foto» lavora sui computer senza scheda video. Non serve nessun codice."""
+    a = cfg["archivio"]
+    txt = cfg["schede"]["cartella_txt"]
+    totale, lista, doppi = da_analizzare(cartella, a["estensioni"], a["salta_cartelle"], txt, rifai, ricorsiva)
+    stampa(f"Trovate {totale} foto, da analizzare: {len(lista)}")
+    if limite:
+        lista = lista[:limite]
+    t0 = time.time()
+    conti = {"fatte": 0, "errori": 0}
+    if avanzamento:
+        avanzamento({"fatte": 0, "totale": len(lista), "foto": "", "esito": "", "secondi_mancanti": None,
+                     "modello": "", "prompt": "", "titolo": "", "in_corso": "", "prepara": True})
+
+    def passo(i, p, esito):
+        conti["errori" if esito.startswith("errore") else "fatte"] += 1
+        if avanzamento:
+            avanzamento({"fatte": i, "prepara": False, "foto": Path(p).name, "esito": esito, "in_corso": Path(p).name,
+                         "secondi_mancanti": round((time.time() - t0) / i * (len(lista) - i))})
+    if lista:
+        if radice is None:
+            radice = cartella
+            try:                                  # dentro l'archivio le cartelle superiori sono indizi
+                cartella.resolve().relative_to(cfg.radice_archivio.resolve())
+                radice = cfg.radice_archivio
+            except (ValueError, OSError, TypeError):
+                pass
+        analizza([cartella], a["estensioni"], a["salta_cartelle"], txt,
+                 str((cfg.dati.get("descrizione") or {}).get("lingua") or "it"),
+                 (cfg.cartella_db_volti or cfg.cartella_dati / "volti") / "modelli", rifai=rifai, radice=radice,
+                 avanzamento=stampa, fermati=fermati, soggetti=soggetti_attivi(cfg),
+                 vettori=cfg.cartella_dati / "vettori-soggetti.sqlite", elenco=lista, passo=passo)
+    return {"totale": totale, **conti, "da_verificare": 0, "doppi": len(doppi), "secondi": time.time() - t0}
 
 
 def soggetti_attivi(cfg) -> bool:

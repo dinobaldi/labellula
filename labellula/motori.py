@@ -222,6 +222,31 @@ class MotoreRemoto:
         return Risposta(j.get("testo", ""), bool(j.get("troncata")))
 
 
+def ollama_di_casa(cfg) -> bool:
+    """L'Ollama configurato è quello di un altro computer della rete?"""
+    return not any(h in str(cfg["modello"].get("ollama_url", "")) for h in ("localhost", "127.0.0.1", "[::1]"))
+
+
+def motore_in_uso(cfg) -> str:
+    """«ollama», «openai», «remoto» o «processore». Il motore remoto senza codice non può descrivere niente:
+    vale «processore» (la 0.4.0 lo impostava sui computer senza scheda video adatta)."""
+    tipo = cfg["modello"].get("motore", "ollama")
+    if tipo == "remoto" and not str((cfg.dati.get("remoto") or {}).get("codice") or "").strip():
+        return "processore"
+    return tipo
+
+
+def motore_predefinito(cfg, adatto: bool) -> str:
+    """Il motore da usare su questo computer: con una scheda video adatta Ollama; altrimenti quello che c'è già
+    (codice, Ollama di un altro PC, servizio OpenAI) oppure il solo processore, che non chiede niente."""
+    if adatto:
+        return "ollama"
+    tipo = motore_in_uso(cfg)
+    if tipo in ("remoto", "openai") or (tipo == "ollama" and ollama_di_casa(cfg)):
+        return tipo
+    return "processore"
+
+
 def crea_motore(cfg):
     import os
     m = cfg["modello"]
@@ -236,6 +261,8 @@ def crea_motore(cfg):
     if tipo == "remoto":
         r = cfg.dati.get("remoto") or {}
         return MotoreRemoto(r.get("url") or URL_REMOTO, r.get("codice") or "")
+    if tipo == "processore":
+        raise ErroreMotore("Il motore «processore» non scrive descrizioni: usa  python -m labellula.processore [cartella]")
     raise ErroreMotore(f"Motore '{tipo}' non disponibile (ollama, openai, remoto).")
 
 

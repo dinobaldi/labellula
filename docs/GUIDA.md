@@ -138,9 +138,9 @@ Puoi spostare la cartella dove vuoi (per esempio in Documenti): basta farlo **pr
 ### 2.5 Cosa fa l'installatore, in breve
 L'installatore chiede conferma prima di ogni cosa che scarica o installa:
    1. **Python**: se manca lo propone (Windows: winget; macOS: Homebrew) o spiega dove scaricarlo. Su macOS e Linux le librerie vanno in un ambiente separato `.venv`, senza toccare il Python di sistema.
-   2. **Verifica dell'hardware** (`python -m labellula verifica --configura`): scheda video e memoria video, RAM, spazio libero nella cartella dei modelli di Ollama, Ollama già presente. Scrive in `config.yaml` il motore (`ollama` o `remoto`) e il modello adatto.
+   2. **Verifica dell'hardware** (`python -m labellula verifica --configura`): scheda video e memoria video, RAM, spazio libero nella cartella dei modelli di Ollama, Ollama già presente. Scrive in `config.yaml` il motore (`ollama` o `processore`) e il modello adatto.
    3. **Solo se il computer è adatto**: installa Ollama (Windows: winget o l'installatore ufficiale; macOS: Homebrew o l'app da ollama.com; Linux: lo script ufficiale), scarica **solo** i modelli che servono (`python -m labellula modelli`) e fa una prova di velocità su una foto di esempio (`python -m labellula prova`).
-   4. **Se il computer non è adatto**: niente download, motore impostato su "remoto". Se vuoi, puoi installare solo la ricerca per significato (Ollama più 1,2 GB, va bene anche senza GPU).
+   4. **Se il computer non è adatto**: niente modelli da scaricare, motore impostato su "processore": «Descrivi foto» scrive date, luoghi, occasioni, soggetti e numero di persone, senza nessun codice (§14). Se vuoi, puoi installare solo la ricerca per significato (Ollama più 1,2 GB, va bene anche senza GPU).
    5. Crea l'avvio con doppio clic (Windows: collegamento sul desktop; macOS: `Labellula.command` sul desktop; Linux: voce nel menu delle applicazioni) e apre Labellula.
 
 ### 2.6 Come decide la verifica
@@ -153,7 +153,7 @@ L'installatore chiede conferma prima di ogni cosa che scarica o installa:
 | Mac Apple Silicon (M1–M4) con 16 GB o più | adatto | `qwen3-vl:8b-instruct` |
 | Mac Apple Silicon con 8 GB | al limite | `qwen3-vl:4b-instruct` |
 | AMD Radeon recente con 8 GB o più (Windows o Linux con ROCm) | da provare | dipende dalla prova |
-| Mac con processore Intel (anche con Radeon), schede con meno di 6 GB, nessuna GPU | non adatto | nessun download: elaborazione remota |
+| Mac con processore Intel (anche con Radeon), schede con meno di 6 GB, nessuna GPU | non adatto | nessun modello: lavora il processore; elaborazione remota facoltativa |
 
 Inoltre servono almeno 8 GB di RAM e lo spazio per i modelli più 2 GB di margine. Le soglie sono prudenti: decide la **prova di velocità** (`python -m labellula prova`), che descrive davvero tre foto diverse e dice quante ore servono per 1.000 e per 10.000 foto. Riferimenti: RTX 3080 Ti 5,2 s a foto, Quadro RTX 4000 8 GB 27 s, Mac M2 Pro 16 GB 43 s (§1).
 
@@ -622,8 +622,11 @@ Per compilare e verificare le schede fanno fede i documenti ufficiali (tracciato
 
 ## 14. Elaborazione remota e altri motori
 
+- `motore: "processore"` (dalla 0.4.1, predefinito senza una scheda video adatta): gratis, senza codice e senza Ollama.
+  Scrive le sezioni del processore (§ «scheda a due mani»), non titolo e descrizione; i modelli dei soggetti (210 MB) si
+  scaricano la prima volta. Se poi attivi un altro motore, si aggiungono le descrizioni e il resto non si rifà.
 - `motore: "remoto"`: **elaborazione a crediti**, per chi non ha una scheda video adatta (anche un portatile da 16 GB).
-  Dalla pagina, **Elaborazione remota** › scrivi il codice › **Usa**: compaiono i crediti rimasti e la data di scadenza del codice; **Torna a Ollama**
+  Dalla pagina, **Elaborazione remota** › scrivi il codice › **Usa**: compaiono i crediti rimasti e la data di scadenza del codice; **Disattiva**
   per tornare indietro. **Stato del servizio** mostra quali schede video sono accese (libera, al lavoro, in pausa, spenta), quante foto sono in coda e l'attesa stimata. Il codice è un omaggio per chi fa una donazione a ctrlalt.museum: vedi §14.1 qui sotto. Al servizio arriva solo la copia ridotta senza metadati, con un prompt senza cartelle, nomi di
   file e GPS (salvo `descrizione.percorso_al_remoto: true`); la foto non viene salvata e la scheda viene scritta sul
   tuo PC. Una foto descritta = un credito; se c'è un errore il credito non si scala.

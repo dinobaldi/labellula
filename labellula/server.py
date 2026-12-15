@@ -236,10 +236,11 @@ class Applicazione:
         prompt = etichetta(Opzioni.da_config(self.cfg).versione, Opzioni.da_config(self.cfg).lingua, Opzioni.da_config(self.cfg).profilo) if self.cfg else ""
         demo = Path(__file__).resolve().parent.parent / "examples" / "demo"
         from . import __version__
+        from .motori import motore_in_uso
         return {"versione": __version__, "archivio": str(self.radice), "demo": str(demo) if demo.is_dir() else "",
                 "in_demo": demo.is_dir() and self.radice == demo.resolve(),
                 "archivio_mancante": not self.radice.is_dir(),      # spostato, rinominato o cancellato
-                "motore": m.get("motore", "ollama"), "modello": m.get("nome", ""),
+                "motore": motore_in_uso(self.cfg) if self.cfg else "ollama", "modello": m.get("nome", ""),
                 "prompt": prompt, "hardware": self.hardware(), "heic": self.heic(),
                 "ollama_url": m.get("ollama_url", ""),
                 "ollama_remoto": not any(h in m.get("ollama_url", "") for h in ("localhost", "127.0.0.1", "[::1]")),
@@ -336,10 +337,10 @@ class Applicazione:
         """Motore in uso e, con un codice, crediti rimasti (chiedendoli al servizio solo se `verifica`)."""
         if not self.cfg:
             return {"attivo": False}
-        from .motori import URL_REMOTO
+        from .motori import URL_REMOTO, motore_in_uso
         r = self.cfg.dati.get("remoto") or {}
         codice = str(r.get("codice") or "")
-        out = {"attivo": self.cfg["modello"].get("motore") == "remoto", "url": r.get("url") or URL_REMOTO,
+        out = {"attivo": motore_in_uso(self.cfg) == "remoto", "motore": motore_in_uso(self.cfg), "url": r.get("url") or URL_REMOTO,
                "codice": (codice[:8] + "…" + codice[-4:]) if codice else "", "crediti": None}
         if verifica:                      # stato pubblico: GPU accese, in pausa o spente, foto in coda
             try:
@@ -358,9 +359,9 @@ class Applicazione:
 
     def imposta_remoto(self, codice: str, attiva: bool) -> dict:
         """Con `attiva`: prova il codice e, se è valido, lo salva e usa il motore remoto.
-        Senza: torna a Ollama (il codice resta salvato)."""
+        Senza: torna a Ollama, o al solo processore se la scheda video non basta (il codice resta salvato)."""
         from .config import imposta_valore
-        from .motori import URL_REMOTO, ErroreMotore, MotoreRemoto
+        from .motori import URL_REMOTO, ErroreMotore, MotoreRemoto, ollama_di_casa
         r = self.cfg.dati.setdefault("remoto", {})
         s: dict = {}
         if attiva:
@@ -374,7 +375,8 @@ class Applicazione:
             r["codice"] = codice
             if self.cfg.file:
                 imposta_valore(self.cfg.file, "remoto", "codice", codice)
-        motore = "remoto" if attiva else "ollama"
+        non_adatto = self.hardware().get("verdetto") == "insufficiente" and not ollama_di_casa(self.cfg)
+        motore = "remoto" if attiva else "processore" if non_adatto else "ollama"
         self.cfg["modello"]["motore"] = motore
         if self.cfg.file:
             imposta_valore(self.cfg.file, "modello", "motore", motore)
@@ -658,7 +660,8 @@ def crea_handler(app: Applicazione):
                     return self._json({"errore": "dalla rete si lavora solo dentro l'archivio"},
                                       HTTPStatus.FORBIDDEN)
                 percorso = Path(q.get("percorso", ""))
-                risposta = app.lavori.conta(percorso, q.get("rifai") == "1", q.get("aggiorna") == "1")
+                risposta = app.lavori.conta(percorso, q.get("rifai") == "1", q.get("aggiorna") == "1",
+                                            q.get("processore") == "1")
                 try:
                     percorso.resolve().relative_to(app.radice)
                     risposta["in_archivio"] = True
@@ -728,7 +731,8 @@ def crea_handler(app: Applicazione):
                                           HTTPStatus.FORBIDDEN)
                     return self._json(app.lavori.avvia(str(corpo.get("cartella", "")), bool(corpo.get("rifai")),
                                                        int(corpo.get("limite") or 0), bool(corpo.get("aggiorna")),
-                                                       str(corpo.get("modello") or ""), bool(corpo.get("a_lotti"))))
+                                                       str(corpo.get("modello") or ""), bool(corpo.get("a_lotti")),
+                                                       bool(corpo.get("processore"))))
                 if u.path == "/api/lavoro/ferma":
                     return self._json(app.lavori.ferma())
                 if u.path == "/api/ollama/prova":

@@ -2,6 +2,12 @@
 
 Le modifiche che cambiano l'installazione o l'uso vanno annotate qui e nella [guida](docs/GUIDA.md).
 
+## 0.4.1 (15/12/2026)
+
+- **Mac Intel con Python 3.14**: l'installazione si fermava con «No matching distribution found for onnxruntime», perché quella libreria non esiste per questa combinazione. Ora si salta: funziona tutto tranne i SOGGETTI riconosciuti dal processore. Se sul Mac c'è anche Python 3.13, 3.12 o 3.11 l'installatore usa quello, e ci sono anche i soggetti.
+- **Senza scheda video non serve nessun codice**: sui computer non adatti il motore predefinito è ora il **processore** (prima era l'elaborazione remota, che senza codice si fermava). «＋ Descrivi foto» scrive data, luogo, occasione, soggetti e numero di persone; titolo e descrizione restano a Ollama o all'elaborazione remota, facoltativa. Chi aveva installato la 0.4.0 senza codice passa al processore da solo.
+- L'installatore mostra l'avanzamento mentre scarica le librerie: prima sembrava bloccato.
+
 ## 0.4.0 (14/12/2026)
 
 **Dalle prove di Luca Salviati** (0.3.1 su Mac M2 Pro 16 GB, Quadro RTX 4000 8 GB, mini PC senza GPU ed elaborazione remota; risultati nella guida §1 «Prove su altri computer»)
