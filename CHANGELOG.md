@@ -2,6 +2,11 @@
 
 Le modifiche che cambiano l'installazione o l'uso vanno annotate qui e nella [guida](docs/GUIDA.md).
 
+## 0.4.2 (15/12/2026)
+
+- **Interrompi subito**: «Ferma» apre una finestra con due scelte: finire la foto in corso, oppure interrompere subito perdendo solo quella foto. Prima, se il servizio remoto non rispondeva, bisognava aspettare fino a 15 minuti.
+- **Icona sul desktop del Mac**: se l'installazione si era interrotta prima dell'ultimo passo l'icona mancava. Ora la crea anche il primo avvio; a mano: `sh tools/crea_icona_mac.sh`.
+
 ## 0.4.1 (15/12/2026)
 
 - **Mac Intel con Python 3.14**: l'installazione si fermava con «No matching distribution found for onnxruntime», perché quella libreria non esiste per questa combinazione. Ora si salta: funziona tutto tranne i SOGGETTI riconosciuti dal processore. Se sul Mac c'è anche Python 3.13, 3.12 o 3.11 l'installatore usa quello, e ci sono anche i soggetti.

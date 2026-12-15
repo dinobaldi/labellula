@@ -232,6 +232,15 @@
   <div class="dialogo-piede"><span id="s-stato" class="piccolo"></span><span class="spazio"></span>
     <button id="s-invia" type="button" class="principale">Invia</button></div>
 </dialog>
+<dialog id="d-ferma" class="dialogo" aria-labelledby="d-ferma-t">
+  <form method="dialog" class="dialogo-testa"><h2 id="d-ferma-t">Fermare il lavoro?</h2><button aria-label="Chiudi">✕</button></form>
+  <p>Le schede già scritte restano: la prossima volta si riprende da dove eri.</p>
+  <p class="tenue">Se la foto in corso è bloccata (per esempio il servizio remoto non risponde) puoi interrompere subito: quella foto si perde e si rifarà la volta dopo.</p>
+  <div class="dialogo-piede">
+    <button id="f-dopo" type="button" class="principale">Finisci la foto in corso</button>
+    <button id="f-subito" type="button">Interrompi subito</button>
+  </div>
+</dialog>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>

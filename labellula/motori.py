@@ -22,6 +22,10 @@ class ErroreMotore(RuntimeError):
     pass
 
 
+class Interrotta(RuntimeError):
+    """La foto in corso è stata abbandonata su richiesta («Interrompi subito»)."""
+
+
 @dataclass
 class Risposta:
     testo: str
@@ -220,6 +224,43 @@ class MotoreRemoto:
         if j.get("modello"):
             self.nome = f"{j['modello']} (remoto)"
         return Risposta(j.get("testo", ""), bool(j.get("troncata")))
+
+
+class MotoreInterrompibile:
+    """Avvolge un motore: se `subito` scatta mentre si aspetta una foto, la si abbandona (Interrotta) senza
+    attendere la risposta. La richiesta già partita finisce per conto suo e il risultato si butta."""
+
+    def __init__(self, motore, subito):
+        self._motore, self._subito = motore, subito
+
+    def __getattr__(self, nome):
+        return getattr(self._motore, nome)
+
+    def _aspetta(self, funzione, *args, **kw):
+        import threading
+        esito: dict = {}
+        finito = threading.Event()
+
+        def lavora():
+            try:
+                esito["valore"] = funzione(*args, **kw)
+            except BaseException as ex:
+                esito["errore"] = ex
+            finally:
+                finito.set()
+        threading.Thread(target=lavora, name="labellula-foto", daemon=True).start()
+        while not finito.wait(0.3):
+            if self._subito.is_set():
+                raise Interrotta("foto abbandonata su richiesta")
+        if "errore" in esito:
+            raise esito["errore"]
+        return esito["valore"]
+
+    def controlla(self):
+        return self._aspetta(self._motore.controlla)
+
+    def descrivi(self, *args, **kw):
+        return self._aspetta(self._motore.descrivi, *args, **kw)
 
 
 def ollama_di_casa(cfg) -> bool:

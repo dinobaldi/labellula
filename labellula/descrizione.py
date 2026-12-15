@@ -17,7 +17,7 @@ from typing import Callable
 from . import foto as F
 from .indice import trova_foto
 from .modifica import corretta_a_mano
-from .motori import Risposta
+from .motori import Interrotta, Risposta
 from .scrittura import descritta
 
 VERSIONE_PROMPT = "v6"   # predefinita dalla 0.4.0; "v5" (scheda tutta del modello) e "v4" restano per confronto
@@ -585,6 +585,9 @@ def esegui(radice: Path, motore, opzioni: Opzioni, estensioni, salta_cartelle, c
                     esito = "OK, da verificare (ripetizioni)"
                     with log_verifica.open("a", encoding="utf-8") as fh:
                         fh.write(f"{f}\n")
+            except Interrotta:
+                stampa(f"Interrotto subito: {f.name} non è stata descritta, si rifà al prossimo avvio.")
+                break
             except Exception as ex:
                 errori += 1
                 esito = f"ERRORE: {ex}"

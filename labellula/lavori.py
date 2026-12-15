@@ -65,6 +65,7 @@ class GestoreLavori:
         self._lock = threading.Lock()
         self._filo: threading.Thread | None = None
         self._stop = threading.Event()
+        self._subito = threading.Event()      # «Interrompi subito»: la foto in corso si abbandona
         self._stato: dict = {"attivo": False}
 
     def stato(self) -> dict:
@@ -101,7 +102,7 @@ class GestoreLavori:
         `processore`: solo la parte che non richiede scheda video (anche con un altro motore configurato)."""
         from .descrizione import Opzioni, esegui
         from .indice import trova_foto
-        from .motori import MotoreOllama, crea_motore, motore_in_uso
+        from .motori import Interrotta, MotoreInterrompibile, MotoreOllama, crea_motore, motore_in_uso
         processore = processore or motore_in_uso(self.cfg) == "processore"
         c = Path(cartella)
         if not c.is_dir():
@@ -132,6 +133,9 @@ class GestoreLavori:
             if self._stato.get("attivo"):
                 raise RuntimeError("C'è già un lavoro in corso: aspetta che finisca o fermalo.")
             self._stop.clear()
+            self._subito = threading.Event()      # nuovo: quello vecchio resta alla richiesta abbandonata
+            if motore is not None:
+                motore = MotoreInterrompibile(motore, self._subito)
             self._stato = {"attivo": True, "fase": "preparazione", "cartella": str(c), "fatte": 0,
                            "totale": None, "foto": "", "esito": "", "secondi_mancanti": None,
                            "iniziato": time.strftime("%H:%M:%S"), "messaggi": [],
@@ -170,6 +174,8 @@ class GestoreLavori:
                         self._aggiorna(fase="aggiornamento della ricerca", foto="", secondi_mancanti=None, in_corso="")
                         self.al_termine(lotto, messaggio)
                 self._aggiorna(fase="fermato" if self._stop.is_set() else "finito")
+            except Interrotta:                    # fermato mentre controllava il motore, prima della prima foto
+                self._aggiorna(fase="fermato")
             except Exception as ex:
                 self._aggiorna(fase="errore", errore=str(ex))
             finally:
@@ -180,9 +186,15 @@ class GestoreLavori:
         self._filo.start()
         return self.stato()
 
-    def ferma(self) -> dict:
+    def ferma(self, subito: bool = False) -> dict:
+        """Si ferma dopo la foto in corso; con `subito` la abbandona (per esempio se il servizio remoto non
+        risponde): le schede già scritte restano e quella foto si rifà la volta dopo."""
         self._stop.set()
-        self._aggiorna(fase="in arresto (finisce la foto in corso)")
+        if subito:
+            self._subito.set()
+        with self._lock:
+            if self._stato.get("attivo"):
+                self._stato["fase"] = "interrompo subito" if subito else "in arresto (finisce la foto in corso)"
         return self.stato()
 
 

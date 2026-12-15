@@ -18,6 +18,9 @@ if ! mkdir dati/avvio.lock 2>/dev/null; then
 fi
 trap 'rmdir dati/avvio.lock 2>/dev/null' EXIT INT TERM
 
+# Sul Mac l'icona si crea anche qui, una volta sola: se l'installazione si era interrotta prima dell'ultimo passo mancava.
+if [ "$(uname -s)" = "Darwin" ] && [ ! -f dati/icona-creata ]; then sh tools/crea_icona_mac.sh || true; fi
+
 # Ambiente Python: se manca lo crea; se requirements.txt è cambiato (per esempio dopo un git pull) aggiorna le
 # librerie. Così si parte anche senza aver lanciato l'installatore. (Idea di vRoby.)
 if [ ! -x .venv/bin/python ]; then

@@ -734,7 +734,7 @@ def crea_handler(app: Applicazione):
                                                        str(corpo.get("modello") or ""), bool(corpo.get("a_lotti")),
                                                        bool(corpo.get("processore"))))
                 if u.path == "/api/lavoro/ferma":
-                    return self._json(app.lavori.ferma())
+                    return self._json(app.lavori.ferma(bool(corpo.get("subito"))))
                 if u.path == "/api/ollama/prova":
                     from .ollama_rete import prova
                     return self._json(prova(str(corpo.get("indirizzo", ""))))

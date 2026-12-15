@@ -146,9 +146,7 @@ esac
 titolo "4. Avvio con doppio clic"
 if chiedi "Creo l'avvio di Labellula sul desktop?"; then
   if [ "$SISTEMA" = "Darwin" ]; then
-    F="$HOME/Desktop/Labellula.command"
-    printf '#!/bin/sh\nsh "%s/tools/avvia_labellula.sh"\n' "$RADICE" > "$F"
-    chmod +x "$F"
+    sh tools/crea_icona_mac.sh || true
   else
     mkdir -p "$HOME/.local/share/applications"
     F="$HOME/.local/share/applications/labellula.desktop"
@@ -165,7 +163,9 @@ EOF
     chmod +x "$F"
     [ -d "$HOME/Desktop" ] && cp "$F" "$HOME/Desktop/" 2>/dev/null || true
   fi
-  echo "Creato: $F"
+  [ "$SISTEMA" = "Darwin" ] || echo "Creato: $F"
+else
+  mkdir -p dati && touch dati/icona-creata          # ha detto di no: l'avvio non la crea da solo
 fi
 echo ""
 echo "Fatto. Apro Labellula: scegli la cartella con '+ Descrivi foto' e 'Imposta come archivio'."

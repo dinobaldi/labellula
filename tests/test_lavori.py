@@ -52,6 +52,31 @@ class TestLavori(unittest.TestCase):
             g.avvia(str(self.arch))          # prima: «C'è già un lavoro in corso»
             self.assertEqual(aspetta(g).get("fase"), "finito")
 
+    def test_interrompi_subito_abbandona_la_foto_bloccata(self):
+        """Il servizio remoto non risponde: «Interrompi subito» libera il lavoro e se ne può avviare un altro."""
+        import threading
+        sblocca = threading.Event()
+
+        class Bloccato(MotoreFinto):
+            def descrivi(self, *a, **k):
+                sblocca.wait(30)
+                return super().descrivi(*a, **k)
+        g = GestoreLavori(self.cfg)
+        with mock.patch("labellula.motori.crea_motore", return_value=Bloccato()):
+            g.avvia(str(self.arch))
+            time.sleep(0.5)
+            g.ferma()
+            time.sleep(0.8)
+            self.assertTrue(g.stato().get("attivo"))          # «Ferma» normale aspetta la foto
+            g.ferma(subito=True)
+            st = aspetta(g, 5)
+        self.assertEqual((st.get("attivo"), st.get("fase"), st["risultato"]["errori"]), (False, "fermato", 0), st)
+        sblocca.set()
+        with mock.patch("labellula.motori.crea_motore", return_value=MotoreFinto()):
+            g.avvia(str(self.arch))
+            st = aspetta(g)
+        self.assertEqual((st.get("fase"), st["risultato"]["fatte"]), ("finito", 3), st)
+
     def test_a_lotti_descrive_anche_le_foto_della_cartella_scelta(self):
         """B2: con «a lotti» le foto che stanno direttamente nella cartella non vanno perse."""
         g = GestoreLavori(self.cfg)

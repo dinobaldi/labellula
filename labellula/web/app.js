@@ -729,7 +729,14 @@ $("c-percorso").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.
 $("c-conta").addEventListener("click", contaFoto);
 $("c-avvia").addEventListener("click", avviaLavoro);
 $("c-archivio").addEventListener("click", impostaArchivio);
-$("l-ferma").addEventListener("click", async () => { try { await invia("/api/lavoro/ferma"); } catch { /* niente */ } seguiLavoro(); });
+async function fermaLavoro(subito) {
+  $("d-ferma").close();
+  try { await invia("/api/lavoro/ferma", { subito }); } catch { /* niente */ }
+  seguiLavoro();
+}
+$("l-ferma").addEventListener("click", () => $("d-ferma").showModal());
+$("f-dopo").addEventListener("click", () => fermaLavoro(false));
+$("f-subito").addEventListener("click", () => fermaLavoro(true));
 $("l-chiudi").addEventListener("click", () => { $("lavoro").hidden = true; $("fascia-testo").hidden = false; });
 const GUIDA = "https://github.com/dinobaldi/labellula/blob/main/docs/GUIDA.md";
 function mostraRete(r) {
